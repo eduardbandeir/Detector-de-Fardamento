@@ -1,0 +1,14 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Abrir Interface (Detector de Farda)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/interface.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}

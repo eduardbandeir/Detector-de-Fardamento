@@ -1,0 +1,891 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detector de Farda</title>
+<style>
+:root{
+  --bg:#f4f5f7; --panel:#ffffff; --panel2:#f8f9fb; --line:#e3e6eb; --text:#1b1f27; --muted:#667085;
+  --accent:#2f5bea; --accent-soft:#e8eefe; --ok:#14935a; --ok-soft:#e3f5ec; --bad:#d23b3b; --bad-soft:#fde9e9;
+  --warn:#b26b00; --warn-soft:#fff4e0; --shadow:0 1px 2px rgba(16,24,40,.06),0 4px 16px rgba(16,24,40,.05); --r:14px;
+  --mono:ui-monospace,"Cascadia Code",Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1218; --panel:#171b23; --panel2:#1d222c; --line:#2a303c; --text:#e7eaf0; --muted:#98a1b2;
+  --accent:#6d8dff; --accent-soft:#222c4a; --ok:#38c784; --ok-soft:#163327; --bad:#ff6b6b; --bad-soft:#3a1d20;
+  --warn:#f0a43a; --warn-soft:#3a2c14; --shadow:none;
+}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif;min-height:100vh}
+button,select,input{font:inherit;color:inherit}
+h1{font-size:15px;margin:0}
+h2{font-size:24px;margin:0 0 4px;letter-spacing:-.01em}
+h3{font-size:15px;margin:0 0 2px}
+p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+[hidden]{display:none!important}
+
+/* topo */
+header{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.topo{max-width:1040px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.brand{display:flex;gap:10px;align-items:center}
+.logo{width:34px;height:34px;border-radius:9px;background:var(--accent);display:grid;place-items:center;color:#fff}
+nav{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);padding:4px;border-radius:11px}
+nav button{border:0;background:none;padding:7px 16px;border-radius:8px;cursor:pointer;display:flex;gap:8px;align-items:center;white-space:nowrap}
+nav button.on{background:var(--panel);box-shadow:var(--shadow);font-weight:600;color:var(--accent)}
+.privado{margin-left:auto;font-size:12px;color:var(--muted)}
+
+main{max-width:1040px;margin:0 auto;padding:28px 24px 60px}
+section{display:none}
+section.on{display:block}
+.cab{margin-bottom:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--shadow)}
+.pilha>*+*{margin-top:16px}
+.linha{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--panel);padding:9px 16px;border-radius:10px;cursor:pointer;font-weight:600;display:inline-flex;gap:8px;align-items:center;text-decoration:none}
+.btn:hover{background:var(--panel2)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.ghost{background:none;border-color:transparent;color:var(--muted)}
+.btn.ghost:hover{background:var(--panel2);color:var(--text)}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:var(--panel2);border:1px solid var(--line)}
+.pill.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.pill.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.pill.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s .7s linear infinite;display:inline-block;flex:none}
+@keyframes s{to{transform:rotate(360deg)}}
+
+/* estado do modelo */
+.estado{display:flex;gap:16px;align-items:center}
+.estado .icone{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--panel2);color:var(--muted)}
+.estado.pronto .icone{background:var(--ok-soft);color:var(--ok)}
+.estado .texto{flex:1;min-width:0}
+.metricas{display:flex;gap:28px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.metricas b{font-size:22px;display:block;line-height:1.2}
+
+/* enviar */
+.drop{border:2px dashed var(--line);border-radius:var(--r);padding:38px 20px;text-align:center;cursor:pointer;transition:.15s;background:var(--panel)}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop .ico{width:52px;height:52px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin:0 auto 12px}
+.drop.bloq{cursor:progress;opacity:.7}
+.dicas{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:14px}
+.dicas div{display:flex;gap:8px;font-size:12.5px;color:var(--muted);align-items:flex-start}
+.dicas svg{flex:none;margin-top:2px;color:var(--ok)}
+.dicas .nao svg{color:var(--bad)}
+
+/* progresso */
+.passos{list-style:none;margin:16px 0 0;padding:0}
+.passos li{display:flex;gap:12px;align-items:flex-start;padding:8px 0;color:var(--muted)}
+.passos .marca{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;flex:none;font-size:12px}
+.passos li.feito{color:var(--text)}
+.passos li.feito .marca{background:var(--ok);border-color:var(--ok);color:#fff}
+.passos li.atual{color:var(--text);font-weight:600}
+.passos li.atual .marca{border-color:var(--accent);color:var(--accent)}
+.passos .det{flex:1;min-width:0}
+.passos .sub{font-weight:400;font-size:12.5px;color:var(--muted);margin-top:2px}
+.barra{height:6px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;margin-top:8px}
+.barra i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .4s}
+.barra.indef i{width:30%!important;animation:ind 1.3s ease-in-out infinite}
+@keyframes ind{0%{margin-left:-30%}100%{margin-left:100%}}
+.aviso{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:12px}
+.aviso.ok{background:var(--ok-soft)}
+.aviso.bad{background:var(--bad-soft)}
+.aviso.warn{background:var(--warn-soft)}
+.aviso svg{flex:none;margin-top:1px}
+.aviso.ok svg{color:var(--ok)} .aviso.bad svg{color:var(--bad)} .aviso.warn svg{color:var(--warn)}
+details{margin-top:14px}
+summary{cursor:pointer;font-size:12.5px;color:var(--muted)}
+details pre{margin:8px 0 0;padding:12px;max-height:280px;overflow:auto;font:11.5px/1.5 var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:8px;white-space:pre-wrap;word-break:break-word}
+
+/* exemplos */
+.galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:14px}
+.ex{position:relative}
+.ex img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;background:#000;display:block}
+.ex button{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;display:grid;place-items:center;opacity:0;transition:.15s}
+.ex:hover button,.ex button:focus{opacity:1}
+.ex button:hover{background:var(--bad)}
+.ex.sus img{outline:3px solid var(--warn);outline-offset:-3px}
+.ex.sus button{opacity:1}
+.ex .manter{right:auto;left:4px}
+.ex .manter:hover{background:var(--ok)}
+.ex .selo{position:absolute;left:4px;right:4px;bottom:4px;background:var(--warn);color:#fff;font-size:10.5px;font-weight:700;text-align:center;border-radius:5px;padding:1px 0;pointer-events:none}
+.vazio{padding:30px;text-align:center;color:var(--muted)}
+
+/* detectar */
+.controles{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-end}
+label.campo{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--muted)}
+label.campo b{color:var(--text)}
+select{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:160px}
+input[type=range]{accent-color:var(--accent);width:220px}
+.escala{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.tabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);padding:4px;border-radius:10px;width:max-content}
+.tabs button{border:0;background:none;padding:6px 14px;border-radius:7px;cursor:pointer}
+.tabs button.on{background:var(--panel);box-shadow:var(--shadow);font-weight:600}
+.resultados{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:16px}
+.res{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.res img{width:100%;display:block;background:#000}
+.res .info{padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.res .nome{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.palco{position:relative;max-width:900px;margin-top:14px;border-radius:12px;overflow:hidden;background:#000}
+.palco video{width:100%;display:block}
+.palco canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* relatório da webcam */
+.relatorio{margin-top:16px;max-width:900px}
+.linha-tempo{position:relative;height:22px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;margin-top:14px}
+.linha-tempo i{position:absolute;top:0;bottom:0;min-width:2px}
+.linha-tempo i.c{background:var(--ok);opacity:.55}
+.linha-tempo i.s{background:var(--bad)}
+.legenda{display:flex;gap:14px;font-size:11.5px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+.legenda span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--q)}
+.ocorrencias{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:12px}
+.ocorrencia{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.ocorrencia>img{width:100%;display:block;background:#000;aspect-ratio:16/9;object-fit:contain;cursor:zoom-in}
+.ocorrencia .txt{padding:8px 10px;font-size:12.5px}
+.ocorrencia .pessoas{display:flex;flex-wrap:wrap;gap:8px;padding:0 10px 10px}
+.ocorrencia figure{margin:0;width:84px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel2)}
+.ocorrencia figure img{width:84px;height:105px;object-fit:contain;display:block;background:#000}
+.ocorrencia figure .btn{width:100%;border-radius:0;font-size:11px;padding:5px 2px}
+.ocorrencia.falso{opacity:.55}
+.ocorrencia.falso .txt b{text-decoration:line-through}
+.zona-perigo{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.btn.perigo{color:var(--bad)}
+.btn.perigo:hover{background:var(--bad-soft)}
+.placar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.placar .pill{font-size:13px;padding:5px 12px}
+.bloqueio{text-align:center;padding:48px 20px}
+.bloqueio .ico{width:56px;height:56px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin:0 auto 14px}
+
+.toast{position:fixed;right:20px;bottom:20px;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transform:translateY(10px);transition:.2s;max-width:420px;z-index:9;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+.toast.erro{background:var(--bad);color:#fff}
+
+@media (max-width:700px){
+  .topo{padding:10px 16px;gap:10px}
+  .privado{display:none}
+  nav{width:100%}
+  nav button{flex:1;justify-content:center;padding:7px 8px}
+  main{padding:20px 16px 48px}
+  input[type=range]{width:100%}
+  .controles>*{width:100%}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="topo">
+    <div class="brand">
+      <div class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 6.6 16 4l-1.5 2a3 3 0 0 1-5 0L8 4 3.6 6.6a1 1 0 0 0-.4 1.3L4.6 11a1 1 0 0 0 1.2.5L7 11v9h10v-9l1.2.5a1 1 0 0 0 1.2-.5l1.4-3.1a1 1 0 0 0-.4-1.3z"/></svg></div>
+      <h1>Detector de Farda</h1>
+    </div>
+    <nav>
+      <button data-ir="ensinar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="M6 10.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5"/></svg>Ensinar a farda</button>
+      <button data-ir="detectar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Detectar</button>
+    </nav>
+    <div class="privado">🔒 Tudo roda neste computador</div>
+  </div>
+</header>
+
+<main>
+
+<!-- ============ ENSINAR ============ -->
+<section id="ensinar" class="pilha">
+  <div class="cab">
+    <h2>Ensinar a farda da sua empresa</h2>
+    <p class="muted">Envie fotos de pessoas usando a farda. O sistema encontra cada pessoa, aprende como é a farda e já deixa o modelo pronto para detectar.</p>
+  </div>
+
+  <div class="card">
+    <div class="estado" id="estado">
+      <div class="icone" id="estadoIcone"></div>
+      <div class="texto"><h3 id="estadoTitulo">—</h3><p class="muted small" id="estadoSub"></p></div>
+      <button class="btn" id="btTestar" hidden>Testar agora →</button>
+    </div>
+    <div class="metricas" id="metricas" hidden></div>
+  </div>
+
+  <div class="card" id="progresso" hidden>
+    <div class="linha" style="justify-content:space-between">
+      <div><h3 id="progTitulo">Aprendendo a farda…</h3><p class="muted small" id="progSub">Você pode continuar usando o computador. Isso leva alguns minutos.</p></div>
+      <button class="btn ghost" id="btCancelar">Cancelar</button>
+    </div>
+    <ol class="passos" id="passos"></ol>
+    <div id="progAviso"></div>
+    <details><summary>Detalhes técnicos</summary><pre id="log"></pre></details>
+  </div>
+
+  <div id="avisoFinal"></div>
+
+  <div>
+    <div class="drop" id="drop">
+      <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg></div>
+      <p style="font-size:15px"><b id="dropTitulo">Arraste fotos com a farda aqui</b></p>
+      <p class="muted small" id="dropSub">ou clique para escolher · o treino começa sozinho</p>
+      <input type="file" id="inFotos" accept="image/*" multiple hidden>
+    </div>
+    <div class="dicas">
+      <div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Pessoas aparecendo pelo menos <b>até os joelhos</b></span></div>
+      <div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Pessoas, lugares e ângulos variados — <b>30 ou mais</b> pessoas é o ideal</span></div>
+      <div class="nao"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg><span>Evite fotos com alguém <b>sem a farda</b> junto</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="linha" style="justify-content:space-between">
+      <div><h3>Pessoas aprendidas <span class="muted" id="qEx"></span></h3>
+        <p class="muted small">Só o corpo, sem rosto. As fotos originais são apagadas depois do recorte. Remova alguém que esteja sem farda ou mal recortado.</p></div>
+      <button class="btn" id="btRetreinar" hidden>Atualizar modelo</button>
+    </div>
+    <div id="avisoSus"></div>
+    <div class="galeria" id="galeria"></div>
+    <div class="zona-perigo" id="zonaRecomecar" hidden>
+      <div><h3>Trocar de farda</h3><p class="muted small">Apaga todas as pessoas aprendidas e o modelo atual para ensinar uma farda diferente.</p></div>
+      <button class="btn perigo" id="btRecomecar">Apagar tudo e recomeçar</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DETECTAR ============ -->
+<section id="detectar" class="pilha">
+  <div class="cab"><h2>Detectar</h2><p class="muted">Verde = com farda · vermelho = sem farda.</p></div>
+
+  <div class="card bloqueio" id="semModelo" hidden>
+    <div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="M6 10.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5"/></svg></div>
+    <h3>O sistema ainda não conhece a sua farda</h3>
+    <p class="muted" style="margin:4px 0 16px">Envie algumas fotos de pessoas com a farda e ele aprende sozinho.</p>
+    <button class="btn pri" data-ir2="ensinar">Ensinar a farda</button>
+  </div>
+
+  <div id="comModelo" class="pilha">
+    <div class="card">
+      <div class="controles">
+        <label class="campo">Rigor para apontar "sem farda": <b id="limiarTxt"></b>
+          <input type="range" id="dLimiar" min="0.3" max="0.95" step="0.05" value="0.5">
+          <span class="escala"><span>Aponta mais</span><span>Só quando tiver certeza</span></span></label>
+        <label class="campo">Analisar pessoas que aparecem
+          <select id="dExigir"><option value="tornozelos">De corpo inteiro</option><option value="joelhos" selected>Pelo menos até os joelhos</option><option value="nada">Qualquer parte do corpo</option></select></label>
+      </div>
+    </div>
+
+    <div class="tabs" id="tabsModo">
+      <button data-m="imagens" class="on">Imagens</button>
+      <button data-m="webcam">Webcam</button>
+    </div>
+
+    <div id="modoImagens">
+      <div class="drop" id="dropDet">
+        <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg></div>
+        <p style="font-size:15px"><b>Arraste imagens para analisar</b></p>
+        <p class="muted small">ou clique para escolher</p>
+        <input type="file" id="inDet" accept="image/*" multiple hidden>
+      </div>
+      <div class="linha" style="margin-top:14px;justify-content:space-between">
+        <div class="placar" id="placarImg"></div>
+        <button class="btn ghost" id="btLimpar" hidden>Limpar resultados</button>
+      </div>
+      <div class="resultados" id="resultados"></div>
+    </div>
+
+    <div id="modoWebcam" hidden>
+      <div class="linha">
+        <button class="btn pri" id="btCam">Ligar webcam</button>
+        <select id="camSel" hidden></select>
+        <select id="camModo" title="Prioridade">
+          <option value="equilibrado">Prioridade: precisão</option>
+          <option value="rapido">Prioridade: velocidade</option>
+        </select>
+        <div class="placar" id="placarCam"></div>
+      </div>
+      <p class="small muted" style="margin-top:8px">"Velocidade" analisa mais quadros por segundo, mas pode não perceber pessoas longe da câmera.</p>
+      <div class="palco" id="palco" hidden>
+        <video id="camVideo" playsinline muted></video>
+        <canvas id="camCanvas"></canvas>
+      </div>
+
+      <div class="card relatorio" id="camRelatorio" hidden>
+        <div class="linha" style="justify-content:space-between">
+          <div><b>Relatório de pessoas sem farda</b><div class="small muted" id="relInfo"></div></div>
+          <div class="linha">
+            <button class="btn ghost" id="btCsv">Baixar relatório (CSV)</button>
+            <button class="btn ghost perigo" id="btLimparRel">Limpar relatório</button>
+          </div>
+        </div>
+        <div class="linha-tempo" id="linhaTempo"></div>
+        <div class="escala"><span id="ltIni"></span><span id="ltFim"></span></div>
+        <div class="legenda"><span style="--q:var(--bad)">alguém sem farda</span><span style="--q:var(--ok)">todos com farda</span><span style="--q:var(--line)">ninguém na câmera, incerto ou câmera desligada</span></div>
+        <div id="relResumo" style="margin-top:14px"></div>
+        <div class="ocorrencias" id="ocorrencias"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pct = v => v == null ? '–' : Math.round(v * 100) + '%';
+const tempo = s => { s = Math.max(0, Math.round(s)); return s < 60 ? `${s}s` : `${Math.floor(s/60)} min ${s%60 ? s%60 + 's' : ''}`; };
+const data = t => new Date(t * 1000).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
+const ICO = {
+  ok: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  bad: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>',
+  vazio: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="M6 10.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5"/></svg>',
+  v: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  x: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+};
+let S = null, enviando = false;
+
+function toast(msg, erro){
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast on' + (erro ? ' erro' : '');
+  clearTimeout(t._h); t._h = setTimeout(() => t.className = 'toast', erro ? 5000 : 2500);
+}
+async function api(url, opts = {}){
+  const r = await fetch(url, opts);
+  const j = await r.json().catch(() => ({erro: 'resposta inválida'}));
+  if (!r.ok) throw new Error(j.erro || r.statusText);
+  return j;
+}
+const post = (url, corpo) => api(url, {method: 'POST', body: JSON.stringify(corpo || {})});
+
+/* ------------ navegação ------------ */
+function ir(sec){
+  $$('section').forEach(s => s.classList.toggle('on', s.id === sec));
+  $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.ir === sec));
+  try { localStorage.setItem('farda.sec', sec); } catch(e){}
+  if (sec !== 'detectar') pararCam();
+}
+$$('[data-ir]').forEach(b => b.onclick = () => ir(b.dataset.ir));
+$$('[data-ir2]').forEach(b => b.onclick = () => ir(b.dataset.ir2));
+$('#btTestar').onclick = () => ir('detectar');
+
+/* ------------ status ------------ */
+const PASSOS = ['Encontrando pessoas nas fotos', 'Preparando a base de comparação', 'Treinando o modelo', 'Conferindo o resultado'];
+
+async function atualizar(){
+  try { S = await api('/api/status'); } catch(e){ return; }
+  const m = S.modelo, t = S.treino, roda = t.rodando;
+
+  // estado do modelo
+  const est = $('#estado');
+  est.classList.toggle('pronto', !!m);
+  $('#estadoIcone').innerHTML = m ? ICO.ok : ICO.vazio;
+  $('#estadoTitulo').textContent = m ? 'Modelo pronto para detectar' : 'Nenhum modelo ainda';
+  $('#estadoSub').textContent = m
+    ? `Atualizado em ${data(m.data)}` + (S.desatualizado ? ' · há melhorias ainda não aplicadas: clique em "Atualizar modelo"' : '')
+    : 'Envie fotos de pessoas com a farda abaixo para começar.';
+  $('#btTestar').hidden = !m || roda;
+  const temMetricas = m && m.acerto_com != null;
+  $('#metricas').hidden = !temMetricas;
+  if (temMetricas) $('#metricas').innerHTML =
+    `<div><b>${m.exemplos}</b><span class="muted small">pessoas com farda aprendidas</span></div>
+     <div><b>${pct(m.acerto_com)}</b><span class="muted small">acerto em quem está com farda</span></div>
+     <div><b>${pct(m.acerto_sem)}</b><span class="muted small">acerto em quem está sem farda</span></div>`;
+
+  // detectar: bloqueio
+  $('#semModelo').hidden = !!m;
+  $('#comModelo').hidden = !m;
+
+  // progresso
+  const mostrarProg = roda;
+  $('#progresso').hidden = !mostrarProg;
+  if (mostrarProg){
+    $('#progTitulo').textContent = 'Aprendendo a farda…';
+    $('#progSub').textContent = `Rodando há ${tempo(Date.now()/1000 - t.inicio)} · você pode continuar usando o computador.` +
+      (t.pendente ? ' As fotos novas entram logo em seguida.' : '');
+    $('#passos').innerHTML = PASSOS.map((nome, i) => {
+      const n = i + 1, cls = n < t.etapa ? 'feito' : n === t.etapa ? 'atual' : '';
+      const marca = n < t.etapa ? '✓' : n === t.etapa ? '<span class="spin" style="width:12px;height:12px"></span>' : n;
+      let det = '';
+      if (n === t.etapa){
+        const w = t.total ? Math.min(100, 100 * t.feito / t.total) : 0;
+        det = `<div class="sub">${esc(t.msg || 'Aguarde…')}</div><div class="barra ${t.total ? '' : 'indef'}"><i style="width:${w}%"></i></div>`;
+      }
+      return `<li class="${cls}"><span class="marca">${marca}</span><div class="det">${nome}${det}</div></li>`;
+    }).join('');
+    $('#progAviso').innerHTML = t.etapa === 2
+      ? '<p class="small muted" style="margin-top:8px">Na primeira vez o sistema baixa e prepara fotos públicas de pessoas comuns para comparar com a farda. Isso só acontece uma vez.</p>' : '';
+  }
+  const pre = $('#log'), txt = limparLog(t.log);
+  if (pre.textContent !== txt){ const fim = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40; pre.textContent = txt; if (fim) pre.scrollTop = pre.scrollHeight; }
+
+  // aviso final (sucesso / erro) — aparece depois que um treino desta sessão termina
+  let aviso = '';
+  if (!roda && t.fim){
+    if (t.codigo === 0 && t.resultado){
+      const r = t.resultado;
+      aviso = `<div class="aviso ok">${ICO.ok}<div><b>Pronto! O modelo aprendeu a farda.</b>
+        <p class="small">Treinado com ${r.exemplos} pessoas em ${tempo(r.duracao)}. Nos testes, acertou ${pct(r.acerto_com)} de quem estava com farda e ${pct(r.acerto_sem)} de quem estava sem.</p>
+        ${r.suspeitos ? `<p class="small" style="margin-top:4px"><b>${r.suspeitos} exemplo(s) parecem estar sem farda.</b> Confira na lista "Pessoas aprendidas" abaixo.</p>` : ''}
+        ${r.exemplos < 30 ? '<p class="small" style="margin-top:4px">Dica: com mais fotos (30+ pessoas) o resultado fica mais confiável.</p>' : ''}</div></div>`;
+    } else if (t.erro){
+      const cls = t.erro === 'Treino cancelado.' ? 'warn' : 'bad';
+      aviso = `<div class="aviso ${cls}">${ICO.bad}<div><b>${cls === 'warn' ? 'Treino cancelado' : 'Não foi possível treinar'}</b><p class="small">${esc(t.erro === 'Treino cancelado.' ? 'O modelo anterior continua valendo.' : t.erro)}</p></div></div>`;
+    }
+    const rc = t.recorte;
+    if (rc && rc.fotos && rc.aproveitadas > 0){
+      const partes = [`${rc.aproveitadas} pessoa(s) novas aproveitadas de ${rc.fotos} imagem(ns) enviadas`];
+      if (rc.prontos) partes.push(`${rc.prontos} já eram recortes prontos`);
+      if (rc.ignoradas) partes.push(`${rc.ignoradas} ignorada(s) por estarem pequenas ou com o corpo cortado`);
+      if (rc.repetidos) partes.push(`${rc.repetidos} já tinham sido aprendidas`);
+      aviso += `<p class="small muted" style="margin-top:8px">${partes.join(' · ')}.</p>`;
+    }
+    if (rc && rc.fotos && rc.aproveitadas === 0 && rc.repetidos)
+      aviso += `<div class="aviso warn" style="margin-top:10px">${ICO.bad}<div><b>Essas pessoas já tinham sido aprendidas</b><p class="small">Nenhuma pessoa nova nas ${rc.fotos} imagem(ns) enviadas.</p></div></div>`;
+    else if (t.recorte && t.recorte.aproveitadas === 0 && t.recorte.fotos)
+      aviso += `<div class="aviso warn" style="margin-top:10px">${ICO.bad}<div><b>Nenhuma pessoa aproveitada nas ${t.recorte.fotos} foto(s) enviadas</b><p class="small">Use fotos em que a pessoa aparece de frente ou de lado, inteira ou pelo menos até os joelhos, e não muito pequena.</p></div></div>`;
+  }
+  if ($('#avisoFinal')._v !== aviso){ $('#avisoFinal').innerHTML = aviso; $('#avisoFinal')._v = aviso; }
+
+  // envio
+  $('#drop').classList.toggle('bloq', enviando);
+  if (!enviando){
+    $('#dropTitulo').textContent = 'Arraste fotos com a farda aqui';
+    $('#dropSub').textContent = roda ? 'ou clique para escolher · entram no treino logo depois deste' : 'fotos ou recortes já prontos · o treino começa sozinho';
+  }
+
+  // exemplos
+  $('#qEx').textContent = `(${S.exemplos})`;
+  $('#btRetreinar').hidden = roda || !S.desatualizado && !!m || S.exemplos === 0;
+  $('#btRetreinar').textContent = m ? 'Atualizar modelo' : 'Treinar agora';
+  $('#zonaRecomecar').hidden = !m && !S.exemplos;
+  $('#btRecomecar').disabled = roda;
+  if (atualizar._roda && !roda){
+    carregarExemplos();
+    if (t.codigo === 0) toast('Modelo atualizado!');
+  }
+  if (atualizar._n !== S.exemplos && !roda) carregarExemplos();
+  atualizar._roda = roda; atualizar._n = S.exemplos;
+}
+function limparLog(t){
+  return t.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').split('\n')
+    .map(l => { const p = l.split('\r').filter(x => x.trim()); return p.length ? p[p.length - 1] : ''; })
+    .filter(l => !l.startsWith('@@')).join('\n').replace(/\n{3,}/g, '\n\n');
+}
+setInterval(atualizar, 1500);
+
+/* ------------ enviar fotos -> treino automático ------------ */
+function zonaArrastar(zona, input, fn){
+  zona.onclick = () => { if (!zona.classList.contains('bloq')) input.click(); };
+  input.onchange = () => { fn([...input.files]); input.value = ''; };
+  zona.ondragover = e => { e.preventDefault(); zona.classList.add('over'); };
+  zona.ondragleave = () => zona.classList.remove('over');
+  zona.ondrop = e => { e.preventDefault(); zona.classList.remove('over'); fn([...e.dataTransfer.files].filter(f => f.type.startsWith('image/'))); };
+}
+zonaArrastar($('#drop'), $('#inFotos'), async files => {
+  if (!files.length || enviando) return;
+  enviando = true; $('#drop').classList.add('bloq');
+  let ok = 0;
+  for (const f of files){
+    $('#dropTitulo').innerHTML = `<span class="spin" style="vertical-align:-3px"></span> Enviando ${ok + 1} de ${files.length}…`;
+    $('#dropSub').textContent = 'não feche esta página';
+    try { await api('/api/fotos?nome=' + encodeURIComponent(f.name), {method: 'POST', body: f}); ok++; }
+    catch(e){ toast(e.message, true); }
+  }
+  enviando = false;
+  if (ok){
+    try {
+      const r = await post('/api/aprender');
+      toast(r.fila ? `${ok} foto(s) recebidas — entram no próximo treino.` : `${ok} foto(s) recebidas. Treinando…`);
+    } catch(e){ toast(e.message, true); }
+  }
+  atualizar();
+});
+$('#btCancelar').onclick = async () => {
+  if (!confirm('Cancelar o treino? O modelo anterior continua valendo.')) return;
+  await post('/api/cancelar'); atualizar();
+};
+$('#btRetreinar').onclick = async () => {
+  try { await post('/api/aprender'); atualizar(); } catch(e){ toast(e.message, true); }
+};
+
+$('#btRecomecar').onclick = async () => {
+  if (!confirm(`Apagar as ${S ? S.exemplos : ''} pessoas aprendidas e o modelo atual?\n\nIsso não pode ser desfeito. Depois é só enviar fotos da nova farda.`)) return;
+  try {
+    const r = await post('/api/recomecar');
+    toast(`Tudo apagado (${r.apagados} pessoas). Envie fotos da nova farda.`);
+    $('#avisoFinal').innerHTML = ''; $('#avisoFinal')._v = '';
+    carregarExemplos(); atualizar();
+  } catch(e){ toast(e.message, true); }
+};
+
+/* ------------ exemplos ------------ */
+function avisoSuspeitos(){
+  const n = $$('#galeria .ex.sus').length;
+  $('#avisoSus').innerHTML = n ? `<div class="aviso warn" style="margin-top:14px">${ICO.bad}<div>
+    <b>${n} exemplo(s) parecem estar sem farda</b>
+    <p class="small">Estão no começo da lista, com borda laranja. Se a pessoa estiver <b>sem farda</b>, remova com ✕. Se estiver <b>com farda</b>, toque em ✓ para mantê-la. Depois, clique em "Atualizar modelo".</p></div></div>` : '';
+}
+async function carregarExemplos(){
+  let lista;
+  try { lista = await api('/api/exemplos'); } catch(e){ return; }
+  const g = $('#galeria');
+  g.innerHTML = lista.length ? '' : '<div class="vazio" style="grid-column:1/-1">Ninguém ainda. As pessoas encontradas nas suas fotos aparecem aqui.</div>';
+  for (const item of lista){
+    // aceita o formato antigo do servidor (só o nome) e o novo ({nome, suspeito})
+    const n = typeof item === 'string' ? item : item.nome;
+    const suspeito = typeof item === 'string' ? null : item.suspeito;
+    const d = document.createElement('div'); d.className = 'ex' + (suspeito != null ? ' sus' : '');
+    d.innerHTML = `<img loading="lazy" src="/img?n=${encodeURIComponent(n)}" alt="">` +
+      (suspeito != null ? `<span class="selo">CONFIRA</span><button class="manter" title="Está com farda — manter">${ICO.v}</button>` : '') +
+      `<button class="tirar" title="${suspeito != null ? 'Está sem farda — remover' : 'Remover este exemplo'}">${ICO.x}</button>`;
+    d.querySelector('.tirar').onclick = async () => {
+      try { await post('/api/remover', {nome: n}); d.remove(); avisoSuspeitos(); atualizar(); }
+      catch(e){ toast(e.message, true); }
+    };
+    const manter = d.querySelector('.manter');
+    if (manter) manter.onclick = async () => {
+      try {
+        await post('/api/confirmar', {nome: n});
+        d.classList.remove('sus'); d.querySelector('.selo').remove(); manter.remove();
+        d.querySelector('.tirar').title = 'Remover este exemplo';
+        avisoSuspeitos(); atualizar();
+      } catch(e){ toast(e.message, true); }
+    };
+    g.appendChild(d);
+  }
+  avisoSuspeitos();
+}
+
+/* ------------ detectar ------------ */
+const optsDet = () => `limiar=${$('#dLimiar').value}&exigir=${$('#dExigir').value}`;
+const mostraLimiar = () => $('#limiarTxt').textContent = Math.round($('#dLimiar').value * 100) + '%';
+$('#dLimiar').oninput = mostraLimiar; mostraLimiar();
+try {
+  const salvo = JSON.parse(localStorage.getItem('farda.det') || '{}');
+  if (salvo.limiar) { $('#dLimiar').value = salvo.limiar; mostraLimiar(); }
+  if (salvo.exigir) $('#dExigir').value = salvo.exigir;
+} catch(e){}
+const salvarDet = () => { try { localStorage.setItem('farda.det', JSON.stringify({limiar: $('#dLimiar').value, exigir: $('#dExigir').value})); } catch(e){} };
+$('#dLimiar').onchange = salvarDet; $('#dExigir').onchange = salvarDet;
+
+$$('#tabsModo button').forEach(b => b.onclick = () => {
+  $$('#tabsModo button').forEach(x => x.classList.toggle('on', x === b));
+  $('#modoImagens').hidden = b.dataset.m !== 'imagens';
+  $('#modoWebcam').hidden = b.dataset.m !== 'webcam';
+  if (b.dataset.m !== 'webcam') pararCam();
+});
+const placar = (com, sem, ind = 0) => `<span class="pill ok"><span class="dot"></span>${com} com farda</span><span class="pill bad"><span class="dot"></span>${sem} sem farda</span>` +
+  (ind ? `<span class="pill" title="Pessoa de lado, cortada pela borda ou vista só de relance: não dá para afirmar que está sem farda">${ind} incerto(s)</span>` : '');
+let totalImg = {com: 0, sem: 0};
+zonaArrastar($('#dropDet'), $('#inDet'), async files => {
+  for (const f of files){
+    const card = document.createElement('div'); card.className = 'res';
+    card.innerHTML = `<div class="vazio"><span class="spin"></span><br>Analisando ${esc(f.name)}…</div>`;
+    $('#resultados').prepend(card); $('#btLimpar').hidden = false;
+    try {
+      const r = await api('/api/detectar?' + optsDet(), {method: 'POST', body: f});
+      totalImg.com += r.com_farda; totalImg.sem += r.sem_farda;
+      card.innerHTML = `<img src="${r.imagem}"><div class="info"><span class="nome" title="${esc(f.name)}">${esc(f.name)}</span><span class="placar">${
+        r.pessoas.length === 0 ? '<span class="pill">ninguém detectado</span>' : placar(r.com_farda, r.sem_farda, r.indefinidos)}</span></div>`;
+      $('#placarImg').innerHTML = `<span class="muted small">Total:</span>` + placar(totalImg.com, totalImg.sem);
+    } catch(e){ card.innerHTML = `<div class="vazio" style="color:var(--bad)">${esc(f.name)}<br>${esc(e.message)}</div>`; }
+  }
+});
+$('#btLimpar').onclick = () => { $('#resultados').innerHTML = ''; $('#placarImg').innerHTML = ''; totalImg = {com: 0, sem: 0}; $('#btLimpar').hidden = true; };
+
+let stream = null, camAtiva = false;
+async function ligarCam(deviceId){
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video: deviceId ? {deviceId: {exact: deviceId}} : {width: 1280, height: 720}});
+  } catch(e){ return toast('Não consegui acessar a webcam: ' + e.message, true); }
+  const v = $('#camVideo'); v.srcObject = stream; $('#palco').hidden = false; await v.play();
+  camAtiva = true; $('#btCam').textContent = 'Desligar webcam'; $('#btCam').classList.remove('pri');
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  const sel = $('#camSel');
+  if (devs.length > 1){
+    sel.innerHTML = devs.map((d, i) => `<option value="${d.deviceId}">${esc(d.label || 'Câmera ' + (i + 1))}</option>`).join('');
+    sel.value = stream.getVideoTracks()[0].getSettings().deviceId || ''; sel.hidden = false;
+  }
+  loopCam();
+}
+function pararCam(){
+  camAtiva = false; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null;
+  $('#btCam').textContent = 'Ligar webcam'; $('#btCam').classList.add('pri');
+  $('#palco').hidden = true; $('#placarCam').innerHTML = '';
+  const cv = $('#camCanvas'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+}
+// probabilidade de "sem farda" de uma pessoa, e a decisão com o rigor escolhido agora
+// (na webcam usa a probabilidade suavizada ao longo dos quadros, quando existe)
+const pBruto = p => p.sem ? p.conf : 1 - p.conf;
+const pSem = p => p.ps ?? pBruto(p);
+const limiar = () => parseFloat($('#dLimiar').value);
+// "incerto": pessoa de lado ou cortada pela borda sem decisão vinda de outros quadros dela, ou
+// "sem farda" visto num quadro só (um relance borrado/encoberto não basta para acusar ninguém)
+const indefinida = p => (!!p.parcial && p.ps == null) || (!!p.relance && pSem(p) >= limiar());
+const ehSem = p => !indefinida(p) && pSem(p) >= limiar();
+const contar = r => {
+  const ind = r.pessoas.filter(indefinida).length, s = r.pessoas.filter(ehSem).length;
+  return {com: r.pessoas.length - s - ind, sem: s, ind};
+};
+
+// Acompanha a mesma pessoa de um quadro para o outro (pela posição e tamanho da caixa).
+// Um quadro isolado borrado ou cortado não deve virar "sem farda" sozinho.
+let _ids = 0;
+function ligarPessoas(ant, atual){
+  // depois de um corte de cena, quem está no mesmo lugar da tela é outra pessoa
+  const livres = new Set(ant && !corteDeCena(ant.assin, atual.assin) ? ant.pessoas : []);
+  const k = ant ? atual.largura / ant.largura : 1;
+  for (const p of atual.pessoas){
+    const [x1, y1, x2, y2] = p.caixa, h = y2 - y1;
+    let melhor = null, dmin = 0.8;
+    for (const q of livres){
+      const [a1, b1, a2, b2] = q.caixa.map(n => n * k), hq = b2 - b1, razao = h / Math.max(hq, 1);
+      const d = Math.hypot((a1 + a2 - x1 - x2) / 2, (b1 + b2 - y1 - y2) / 2) / Math.max(h, hq, 1);
+      if (razao > 0.6 && razao < 1.6 && d < dmin){ dmin = d; melhor = q; }
+    }
+    if (melhor){ livres.delete(melhor); p.id = melhor.id; p.anterior = melhor; } else p.id = ++_ids;
+  }
+}
+// ao vivo: 70% do histórico da pessoa + 30% do quadro novo, para um quadro ruim isolado
+// não trocar a cor da caixa. Quadros em que ela aparece de lado/cortada não mexem no histórico.
+function suavizarAoVivo(ant, r){
+  ligarPessoas(ant, r);
+  for (const p of r.pessoas){
+    const h = p.anterior && p.anterior.ps != null ? p.anterior.ps : null;
+    p.ps = p.parcial ? h : h == null ? pBruto(p) : 0.7 * h + 0.3 * pBruto(p);
+    if (p.ps == null) delete p.ps;
+    p.relance = h == null;          // primeira vez que aparece: só fica vermelha se continuar no próximo quadro
+    delete p.anterior;
+  }
+  return r;
+}
+// desenha as caixas sobre um canvas do tamanho da fonte (o <video> ao vivo ou o quadro analisado)
+function desenharCaixas(r, v = $('#camVideo'), cv = $('#camCanvas')){
+  const ctx = cv.getContext('2d');
+  const W = v.videoWidth || v.width, H = v.videoHeight || v.height;
+  if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!r) return;
+  const k = cv.width / r.largura, lw = Math.max(2, cv.width / 320);
+  ctx.font = `600 ${Math.round(Math.max(14, cv.width / 50))}px "Segoe UI",system-ui,sans-serif`;
+  for (const p of r.pessoas){
+    const [x1, y1, x2, y2] = p.caixa.map(n => n * k);
+    const sem = ehSem(p), ind = indefinida(p);
+    const cor = ind ? '#8a8f98' : sem ? '#e5484d' : '#1fa463';
+    const txt = ind ? 'incerto' : `${sem ? 'SEM FARDA' : 'farda'} ${Math.round((sem ? pSem(p) : 1 - pSem(p)) * 100)}%`;
+    ctx.strokeStyle = cor; ctx.lineWidth = lw; ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+    const tw = ctx.measureText(txt).width + 12, th = parseInt(ctx.font.split(' ')[1]) + 8;
+    const ty = Math.max(0, y1 - th);
+    ctx.fillStyle = cor; ctx.fillRect(x1 - lw / 2, ty, tw, th);
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x1 + 6 - lw / 2, ty + th / 2);
+  }
+}
+// copia o quadro atual da webcam (até 960 px no lado maior) e manda para análise.
+// O quadro fica guardado em _quadro até a próxima análise: o relatório tira a foto dele (as caixas batem certinho).
+const _quadro = document.createElement('canvas');
+async function analisarQuadro(v, modo){
+  const k = Math.min(1, 960 / Math.max(v.videoWidth, v.videoHeight));
+  _quadro.width = Math.round(v.videoWidth * k); _quadro.height = Math.round(v.videoHeight * k);
+  _quadro.getContext('2d').drawImage(v, 0, 0, _quadro.width, _quadro.height);
+  const assin = assinatura(_quadro);
+  const blob = await new Promise(r => _quadro.toBlob(r, 'image/jpeg', 0.8));
+  const r = await api(`/api/detectar?${optsDet()}&modo=${modo}`, {method: 'POST', body: blob});
+  r.assin = assin;
+  return r;
+}
+// miniatura 24x24 do quadro, para perceber cortes de cena (troca de câmera, câmera movida)
+const _mini = document.createElement('canvas'); _mini.width = _mini.height = 24;
+function assinatura(c){
+  const ctx = _mini.getContext('2d', {willReadFrequently: true});
+  ctx.drawImage(c, 0, 0, 24, 24);
+  return ctx.getImageData(0, 0, 24, 24).data;
+}
+// diferença média por pixel (0–255). Medido: mesma cena ≤ ~30 com 1 s de intervalo; corte de cena ≥ ~50
+function corteDeCena(a, b){
+  if (!a || !b) return false;
+  let s = 0;
+  for (let i = 0; i < a.length; i += 4) s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+  return s / (a.length / 4 * 3) > 40;
+}
+async function loopCam(){
+  const v = $('#camVideo');
+  let ult = performance.now(), fps = 0, ant = null;
+  while (camAtiva){
+    try {
+      const r = ant = suavizarAoVivo(ant, await analisarQuadro(v, $('#camModo').value));
+      if (!camAtiva) break;
+      desenharCaixas(r);
+      const c0 = contar(r); r.com_farda = c0.com; r.sem_farda = c0.sem;
+      registrar(r, c0);
+      const agora = performance.now(); fps = fps ? fps * 0.8 + 200 / (agora - ult) : 1000 / (agora - ult); ult = agora;
+      $('#placarCam').innerHTML = placar(r.com_farda, r.sem_farda, c0.ind) + `<span class="small muted">${fps.toFixed(1)} análises/s</span>`;
+    } catch(e){ toast(e.message, true); pararCam(); }
+  }
+}
+try { const m = localStorage.getItem('farda.camModo'); if (m) $('#camModo').value = m; } catch(e){}
+$('#camModo').onchange = () => { try { localStorage.setItem('farda.camModo', $('#camModo').value); } catch(e){} };
+$('#btCam').onclick = () => camAtiva ? pararCam() : ligarCam();
+$('#camSel').onchange = () => { pararCam(); ligarCam($('#camSel').value); };
+
+/* ------------ relatório da webcam ------------ */
+// Enquanto a webcam está ligada, cada análise entra na linha do tempo. Quando alguém aparece sem farda,
+// abre uma ocorrência com a foto do quadro (com as caixas) e o recorte de cada pessoa apontada.
+// O relatório fica nesta página enquanto ela estiver aberta (o CSV guarda a lista).
+const JUNTAR_S = 3;            // até 3 s sem ninguém sem farda ainda é a mesma ocorrência
+const MAX_OCORRENCIAS = 300;   // as fotos ficam na memória do navegador
+let rel = null, _ultDesenho = 0;
+const hora = ms => new Date(ms).toLocaleTimeString('pt-BR');
+const doisDig = n => String(n).padStart(2, '0');
+
+function novoRelatorio(){
+  rel = {inicio: Date.now(), ultimo: null, monitorado: 0, trechos: [], ocorrencias: [], descartadas: 0};
+  $('#ocorrencias').innerHTML = '';
+}
+
+function registrar(r, c){
+  if (!rel) novoRelatorio();
+  $('#camRelatorio').hidden = false;
+  const agora = Date.now();
+  // tempo monitorado: soma os intervalos entre análises seguidas (câmera desligada não conta)
+  if (rel.ultimo && agora - rel.ultimo < 5000) rel.monitorado += agora - rel.ultimo;
+  rel.ultimo = agora;
+  const s = c.sem ? 's' : c.com ? 'c' : 'n';
+  const t = rel.trechos.at(-1);
+  if (t && t.s === s && agora - t.b < 2000) t.b = agora; else rel.trechos.push({a: agora, b: agora, s});
+  let mudou = false;
+  if (c.sem){
+    let o = rel.ocorrencias.at(-1);
+    if (!o || o.falso || agora - o.fim > JUNTAR_S * 1000){
+      o = {inicio: agora, fim: agora, max: 0, rigor: limiar(), pessoas: [], falso: false};
+      rel.ocorrencias.push(o);
+      if (rel.ocorrencias.length > MAX_OCORRENCIAS){ rel.ocorrencias.shift().el?.remove(); rel.descartadas++; }
+    }
+    o.fim = agora;
+    if (c.sem > o.max){ o.max = c.sem; fotografar(o, r); mudou = true; }
+  }
+  if (mudou || agora - _ultDesenho > 1000) desenharRelatorio();
+}
+
+// foto do quadro analisado (o mesmo que o servidor viu) com as caixas, e o recorte de cada pessoa sem farda
+function fotografar(o, r){
+  const k = Math.min(1, 640 / _quadro.width), c = document.createElement('canvas');
+  c.width = Math.round(_quadro.width * k); c.height = Math.round(_quadro.height * k);
+  const ctx = c.getContext('2d');
+  ctx.drawImage(_quadro, 0, 0, c.width, c.height);
+  const cv = document.createElement('canvas');
+  desenharCaixas(r, _quadro, cv);
+  ctx.drawImage(cv, 0, 0, c.width, c.height);
+  o.foto = c.toDataURL('image/jpeg', 0.8);
+  o.pessoas = r.pessoas.filter(ehSem).map(p => recortarPessoa(p, r, _quadro));
+  o.novaFoto = true;
+}
+
+// recorta a pessoa com uma folga em volta (o treino recorta de novo, sem o rosto).
+// Outras pessoas que entram na folga são apagadas, para não virarem exemplo junto.
+function recortarPessoa(p, r, fonte){
+  const W = fonte.width, H = fonte.height, k = W / r.largura;
+  const [x1, y1, x2, y2] = p.caixa.map(n => n * k);
+  const fx = (x2 - x1) * 0.25, fy = (y2 - y1) * 0.1;
+  const ax = Math.max(0, x1 - fx), ay = Math.max(0, y1 - fy), bx = Math.min(W, x2 + fx), by = Math.min(H, y2 + fy);
+  const c = document.createElement('canvas'); c.width = Math.round(bx - ax); c.height = Math.round(by - ay);
+  const ctx = c.getContext('2d');
+  ctx.drawImage(fonte, ax, ay, bx - ax, by - ay, 0, 0, c.width, c.height);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, c.width, c.height); ctx.rect(x1 - ax, y1 - ay, x2 - x1, y2 - y1); ctx.clip('evenodd');
+  ctx.fillStyle = '#000';
+  for (const q of r.pessoas) if (q !== p){ const [a, b, cc, d] = q.caixa.map(n => n * k); ctx.fillRect(a - ax, b - ay, cc - a, d - b); }
+  ctx.restore();
+  return {mini: c.toDataURL('image/jpeg', 0.7), arquivo: new Promise(res => c.toBlob(res, 'image/jpeg', 0.95)), enviado: false};
+}
+
+const validas = () => rel ? rel.ocorrencias.filter(o => !o.falso) : [];
+
+function desenharRelatorio(){
+  if (!rel) return;
+  _ultDesenho = Date.now();
+  const ini = rel.inicio, fim = Math.max(Date.now(), ini + 1000), tot = fim - ini;
+  $('#linhaTempo').innerHTML = rel.trechos.filter(t => t.s !== 'n').map(t =>
+    `<i class="${t.s}" style="left:${100 * (t.a - ini) / tot}%;width:${100 * (t.b - t.a + 400) / tot}%"></i>`).join('');
+  $('#ltIni').textContent = hora(ini); $('#ltFim').textContent = hora(fim);
+  $('#relInfo').textContent = `Desde ${hora(ini)} · ${tempo(rel.monitorado / 1000)} com a câmera analisando`;
+  const v = validas();
+  const seg = v.reduce((s, o) => s + Math.max(1000, o.fim - o.inicio), 0) / 1000;
+  $('#relResumo').innerHTML = v.length
+    ? `<b style="color:var(--bad)">${v.length} ocorrência(s) com alguém sem farda</b><div class="small muted">≈ ${tempo(seg)} no total · até ${Math.max(...v.map(o => o.max))} pessoa(s) sem farda ao mesmo tempo${rel.descartadas ? ` · as ${rel.descartadas} mais antigas saíram da tela (continuam no CSV só se você baixou antes)` : ''}</div>`
+    : `<b style="color:var(--ok)">Ninguém sem farda até agora</b>`;
+  // cartões: os novos entram no topo; os existentes só atualizam o texto (e a foto, se mudou)
+  const box = $('#ocorrencias');
+  for (const o of rel.ocorrencias){
+    if (!o.el){
+      o.el = document.createElement('div'); o.el.className = 'ocorrencia';
+      o.el.innerHTML = `<img alt=""><div class="txt"></div><div class="pessoas"></div>`;
+      o.el.querySelector('img').onclick = () => ampliar(o.foto);
+      box.prepend(o.el);
+    }
+    if (o.novaFoto){ o.novaFoto = false; o.el.querySelector('img').src = o.foto; montarPessoas(o); }
+    const dur = Math.round((o.fim - o.inicio) / 1000);
+    o.el.classList.toggle('falso', o.falso);
+    o.el.querySelector('.txt').innerHTML = `<b>${hora(o.inicio)}${dur >= 1 ? ' – ' + hora(o.fim) : ''}</b> · ${o.max} sem farda` +
+      (o.falso ? '<div class="small muted">Alarme falso: enviado para o modelo aprender</div>' : '');
+  }
+}
+
+// cada pessoa apontada tem o botão "Está com farda": vira exemplo novo para o próximo treino
+function montarPessoas(o){
+  const box = o.el.querySelector('.pessoas');
+  box.innerHTML = '';
+  o.pessoas.forEach((p, i) => {
+    const fig = document.createElement('figure');
+    fig.innerHTML = `<img alt="" src="${p.mini}"><button class="btn" title="O sistema errou: ensinar que esta pessoa está com farda">${p.enviado ? '✓ Enviado' : 'Está com farda'}</button>`;
+    const bt = fig.querySelector('button'); bt.disabled = p.enviado;
+    bt.onclick = async () => {
+      bt.disabled = true; bt.textContent = 'Enviando…';
+      try {
+        const d = new Date(o.inicio);
+        const nome = `webcam_${d.getFullYear()}${doisDig(d.getMonth() + 1)}${doisDig(d.getDate())}_${doisDig(d.getHours())}${doisDig(d.getMinutes())}${doisDig(d.getSeconds())}_${i + 1}.jpg`;
+        await api('/api/fotos?nome=' + encodeURIComponent(nome), {method: 'POST', body: await p.arquivo});
+        p.enviado = true; bt.textContent = '✓ Enviado';
+        if (o.pessoas.every(q => q.enviado)) o.falso = true;
+        desenharRelatorio(); atualizar();
+        toast('Exemplo adicionado. Quando terminar de corrigir, clique em "Atualizar modelo" na aba Ensinar a farda.');
+      } catch(e){ bt.disabled = false; bt.textContent = 'Está com farda'; toast(e.message, true); }
+    };
+    box.appendChild(fig);
+  });
+}
+
+// foto ampliada (clique para fechar)
+function ampliar(src){
+  if (!src) return;
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:50;cursor:zoom-out;padding:16px';
+  d.innerHTML = `<img src="${src}" style="max-width:100%;max-height:100%;border-radius:8px">`;
+  d.onclick = () => d.remove();
+  document.body.appendChild(d);
+}
+
+$('#btCsv').onclick = () => {
+  if (!rel || !rel.ocorrencias.length) return toast('Ainda não há ocorrências no relatório.');
+  const dt = ms => new Date(ms).toLocaleDateString('pt-BR');
+  const linhas = ['data;inicio;fim;duracao_s;pessoas_sem_farda;rigor;situacao'].concat(rel.ocorrencias.map(o =>
+    `${dt(o.inicio)};${hora(o.inicio)};${hora(o.fim)};${Math.round((o.fim - o.inicio) / 1000)};${o.max};${String(o.rigor).replace('.', ',')};${o.falso ? 'alarme falso (corrigido)' : 'sem farda'}`));
+  const blob = new Blob(['﻿' + linhas.join('\r\n')], {type: 'text/csv;charset=utf-8'});
+  const d = new Date(rel.inicio), link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `relatorio_farda_${d.getFullYear()}-${doisDig(d.getMonth() + 1)}-${doisDig(d.getDate())}_${doisDig(d.getHours())}h${doisDig(d.getMinutes())}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+$('#btLimparRel').onclick = () => {
+  if (validas().length && !confirm('Apagar o relatório desta sessão? As fotos das ocorrências serão perdidas.')) return;
+  novoRelatorio(); desenharRelatorio();
+  if (!camAtiva){ rel = null; $('#camRelatorio').hidden = true; }
+};
+// avisa antes de fechar/recarregar a página com ocorrências no relatório
+window.addEventListener('beforeunload', e => { if (validas().length){ e.preventDefault(); e.returnValue = ''; } });
+
+/* ------------ início ------------ */
+let inicial = 'ensinar';
+try { inicial = localStorage.getItem('farda.sec') || 'ensinar'; } catch(e){}
+ir($('#' + inicial) ? inicial : 'ensinar');
+atualizar();
+</script>
+</body>
+</html>
