@@ -131,6 +131,24 @@ input[type=range]{accent-color:var(--accent);width:220px}
 .res img{width:100%;display:block;background:#000}
 .res .info{padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .res .nome{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* etapas intermediárias */
+.res.aberto{grid-column:1/-1}
+.res.aberto>img{max-height:60vh;object-fit:contain}
+.res details.etapas{margin:0;border-top:1px solid var(--line);padding:10px 12px 14px}
+.res details.etapas summary{font-size:13px;font-weight:600;color:var(--accent)}
+.fluxo{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:12px}
+.fluxo figure,.pessoa-etapas figure{margin:0}
+.fluxo img,.pessoa-etapas img{width:100%;display:block;background:#000;border-radius:8px;cursor:zoom-in}
+.fluxo img{aspect-ratio:4/3;object-fit:contain}
+figcaption{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.45}
+figcaption b{color:var(--text);display:block;font-size:12.5px}
+.pessoa-etapas{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:start;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.cores{display:flex;flex-direction:column;gap:8px;font-size:12px}
+.cor{display:flex;gap:8px;align-items:center}
+.cor i{width:28px;height:28px;border-radius:6px;border:1px solid var(--line);flex:none}
+.barra{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:4px}
+.barra i{display:block;height:100%;background:var(--bad)}
+.params{font:11.5px/1.6 var(--mono);color:var(--muted);margin-top:10px}
 .palco{position:relative;max-width:900px;margin-top:14px;border-radius:12px;overflow:hidden;background:#000}
 .palco video{width:100%;display:block}
 .palco canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -585,10 +603,46 @@ zonaArrastar($('#dropDet'), $('#inDet'), async files => {
       totalImg.com += r.com_farda; totalImg.sem += r.sem_farda;
       card.innerHTML = `<img src="${r.imagem}"><div class="info"><span class="nome" title="${esc(f.name)}">${esc(f.name)}</span><span class="placar">${
         r.pessoas.length === 0 ? '<span class="pill">ninguém detectado</span>' : placar(r.com_farda, r.sem_farda, r.indefinidos)}</span></div>`;
+      if (r.etapas) card.appendChild(montarEtapas(r, URL.createObjectURL(f)));
       $('#placarImg').innerHTML = `<span class="muted small">Total:</span>` + placar(totalImg.com, totalImg.sem);
     } catch(e){ card.innerHTML = `<div class="vazio" style="color:var(--bad)">${esc(f.name)}<br>${esc(e.message)}</div>`; }
   }
 });
+
+// painel "Ver etapas do processamento": entrada -> segmentação -> pontos do corpo/corte -> resultado,
+// e, para cada pessoa analisada, o recorte que o classificador recebe e a análise de cor em HSV
+function montarEtapas(r, original){
+  const e = r.etapas, d = document.createElement('details');
+  d.className = 'etapas';
+  const fig = (src, titulo, texto) => `<figure><img src="${src}" alt=""><figcaption><b>${titulo}</b>${texto}</figcaption></figure>`;
+  const cor = (rot, c) => c ? `<div class="cor"><i style="background:${c.hex}"></i><div><b>${rot}: ${esc(c.nome)}</b><br>
+      <span class="muted">H ${c.hsv[0]}° · S ${c.hsv[1]}% · V ${c.hsv[2]}% · ${Math.round(c.fracao * 100)}% da região</span></div></div>` : '';
+  const desc = e.descartadas.length
+    ? ` ${e.descartadas.length} pessoa(s) em cinza foram descartadas (${[...new Set(e.descartadas)].join(', ')}).` : '';
+  const pessoas = e.pessoas.map(p => `<div class="pessoa-etapas">
+      ${fig(p.recorte, `Pessoa ${p.n} · 4. Recorte`, 'Corpo sem rosto e sem fundo (máscara), completado com preto até ficar quadrado. É exatamente o que o classificador recebe.')}
+      ${fig(p.matiz, '5. Mapa de matiz (HSV)', 'Só o canal H de cada pixel, com S e V no máximo. Cinza = pixel quase sem cor (S &lt; 20% ou V &lt; 16%).')}
+      <div class="cores"><b>Cores predominantes</b>${cor('Camisa (metade de cima)', p.camisa)}${cor('Calça (metade de baixo)', p.calca)}</div>
+      <div class="cores"><b>6. Decisão: ${p.decisao}</b>
+        <span class="muted">Probabilidade de "sem farda": ${Math.round(p.p_sem * 100)}% (rigor ${Math.round(e.parametros.limiar * 100)}%)</span>
+        <div class="barra"><i style="width:${p.p_sem * 100}%"></i></div>
+        ${p.parcial ? `<span class="muted">Marcada como incerta: ${esc(p.parcial)} (a roupa aparece pouco).</span>` : ''}</div>
+    </div>`).join('');
+  const pr = e.parametros;
+  d.innerHTML = `<summary>Ver etapas do processamento</summary>
+    <div class="fluxo">
+      ${fig(original, '1. Entrada', 'Imagem original enviada.')}
+      ${fig(e.mascara, '2. Segmentação', `Máscara (silhueta) de cada pessoa pelo YOLO-seg, dilatada ${pr.dilatar}px para não cortar a borda da roupa.${desc}`)}
+      ${fig(e.pose, '3. Pontos do corpo e corte', 'YOLO-pose acha ombros, joelhos etc. A linha vermelha é onde a imagem é cortada (entre o queixo e os ombros) para tirar o rosto.')}
+      ${fig(r.imagem, 'Resultado final', 'Verde = com farda · vermelho = sem farda · cinza = incerto.')}
+    </div>
+    ${pessoas || '<p class="muted small" style="margin-top:12px">Nenhuma pessoa chegou ao classificador.</p>'}
+    <div class="params">Parâmetros: confiança da detecção ${pr.conf} · confiança dos pontos ${pr.conf_pontos} · altura mínima ${pr.altura_min}px ·
+      dilatação ${pr.dilatar}px · margem do pescoço ${pr.margem_pescoco} · exigir ${pr.exigir} · rigor ${pr.limiar}</div>`;
+  d.addEventListener('toggle', () => d.closest('.res').classList.toggle('aberto', d.open));
+  d.addEventListener('click', ev => { if (ev.target.tagName === 'IMG') ampliar(ev.target.src); });
+  return d;
+}
 $('#btLimpar').onclick = () => { $('#resultados').innerHTML = ''; $('#placarImg').innerHTML = ''; totalImg = {com: 0, sem: 0}; $('#btLimpar').hidden = true; };
 
 let stream = null, camAtiva = false;

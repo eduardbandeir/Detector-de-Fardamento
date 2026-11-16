@@ -163,7 +163,7 @@ def detectar(dados, limiar, exigir, modo='imagem'):
         args = argparse.Namespace(limiar=limiar, exigir=exigir, fundo='preto', conf=0.4, conf_pontos=0.5,
                                   altura_min=150, margem_pescoco=0.15, dilatar=9, **cfg)
         webcam = modo in MODOS and modo != 'imagem'     # webcam: só as caixas, sem imagem
-        saida, resumo = classificar(img, _det[chave], args, desenhar=not webcam)
+        saida, resumo = classificar(img, _det[chave], args, desenhar=not webcam, etapas=not webcam)
 
     resumo['largura'], resumo['altura'] = img.shape[1], img.shape[0]
     if webcam:      # a webcam desenha as caixas no navegador, por cima do vídeo ao vivo

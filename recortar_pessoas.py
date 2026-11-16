@@ -104,8 +104,12 @@ def linha_do_corte(kps, conf_min, margem):
 
 
 # ---------- processamento ----------
-def processar_foto(img, modelo_seg, modelo_pose, args, contagem):
+def processar_foto(img, modelo_seg, modelo_pose, args, contagem, etapas=None):
     """
+    Se `etapas` for uma lista, cada pessoa encontrada (aproveitada ou não) entra nela com o que foi
+    calculado no caminho (contorno da máscara, pontos do corpo, linha do corte e motivo do descarte),
+    para a interface mostrar as etapas intermediárias.
+
     Devolve [(recorte, (x1, y1, x2, y2), {'parcial': motivo ou None}), ...] para cada pessoa aproveitada e soma em `contagem`
     o motivo de cada pessoa descartada. `args` traz: exigir, fundo, conf, conf_pontos, altura_min,
     margem_pescoco, dilatar e, opcionalmente, imgsz/retina (modo rápido da webcam).
@@ -131,37 +135,49 @@ def processar_foto(img, modelo_seg, modelo_pose, args, contagem):
         contagem['pessoas'] += 1
         x1, y1, x2, y2 = [int(round(v)) for v in caixa]
         x1, y1, x2, y2 = max(x1, 0), max(y1, 0), min(x2, W), min(y2, H)
+        etapa = {'caixa': (x1, y1, x2, y2), 'poligono': poli, 'kps': None, 'corte': None, 'motivo': None}
+        if etapas is not None:
+            etapas.append(etapa)
 
         if y2 - y1 < args.altura_min:
             contagem['muito pequena'] += 1
+            etapa['motivo'] = 'muito pequena'
             continue
 
         # junta a pessoa do YOLO-seg com a mesma pessoa do YOLO-pose (maior sobreposição das caixas)
         if len(caixas_pose) == 0:
             contagem['sem pontos do corpo'] += 1
+            etapa['motivo'] = 'sem pontos do corpo'
             continue
         ious = [iou(caixa, cp) for cp in caixas_pose]
         j = int(np.argmax(ious))
         if ious[j] < 0.5:
             contagem['sem pontos do corpo'] += 1
+            etapa['motivo'] = 'sem pontos do corpo'
             continue
         kps = kps_pose[j]
+        etapa['kps'] = kps
 
         # parte do corpo exigida visível?
         if args.exigir == 'tornozelos' and not visiveis(kps, TORNOZELOS, args.conf_pontos):
             contagem['corpo incompleto'] += 1
+            etapa['motivo'] = 'corpo incompleto'
             continue
         if args.exigir == 'joelhos' and not visiveis(kps, JOELHOS, args.conf_pontos):
             contagem['corpo incompleto'] += 1
+            etapa['motivo'] = 'corpo incompleto'
             continue
 
         corte = linha_do_corte(kps, args.conf_pontos, args.margem_pescoco)
         if corte is None:
             contagem['ombros não visíveis'] += 1
+            etapa['motivo'] = 'ombros não visíveis'
             continue
         y_ini = min(max(corte, y1), y2)
+        etapa['corte'] = y_ini
         if y2 - y_ini < args.altura_min * 0.6:
             contagem['muito pequena'] += 1
+            etapa['motivo'] = 'muito pequena'
             continue
 
         # máscara da pessoa (silhueta) do tamanho da imagem
@@ -178,6 +194,7 @@ def processar_foto(img, modelo_seg, modelo_pose, args, contagem):
             recorte[m == 0] = 0 if args.fundo == 'preto' else 255
 
         recortes.append((recorte, (x1, y_ini, x2, y2), {'parcial': vista_parcial(kps, x2 - x1, W, args.conf_pontos)}))
+        etapa['indice'] = len(recortes) - 1
         contagem['salvas'] += 1
 
     return recortes

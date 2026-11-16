@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+dados_publicos/
+recortes_publicos/
