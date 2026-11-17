@@ -48,6 +48,8 @@ TRABALHO = os.path.join(PASTA, 'treino_temp')
 DATASET = os.path.join(TRABALHO, 'dataset')
 MODELO = os.path.join(PASTA, 'modelo_farda.pt')
 INFO = os.path.join(PASTA, 'modelo_info.json')
+# quais exemplos ficaram para treino e quais para validação (usado pelo classificador de cor e por avaliar_testes.py)
+DIVISAO = os.path.join(PASTA, 'divisao.json')
 
 # padrão único para recorte no treino (empresa e base pública precisam ser iguais)
 EXIGIR = 'joelhos'
@@ -393,6 +395,10 @@ def montar_dataset():
 
     com_tr, com_val = separar(com)
     sem_tr, sem_val = separar(sem_empresa + publicos)
+    rel = lambda lista: sorted(os.path.relpath(c, PASTA).replace(os.sep, '/') for c in lista)
+    with open(DIVISAO, 'w', encoding='utf-8') as f:
+        json.dump({'com_treino': rel(com_tr), 'com_val': rel(com_val),
+                   'sem_treino': rel(sem_tr), 'sem_val': rel(sem_val)}, f, indent=1)
     # a classe com farda costuma ter bem menos exemplos: repete (o aumento de dados varia cada cópia)
     repetir = max(1, min(5, round(len(sem_tr) / max(len(com_tr), 1) / 1.5)))
     gravar(com_tr, 'train', 'com_farda', repetir)
@@ -420,6 +426,83 @@ def treinar():
                  project=os.path.join(TRABALHO, 'runs'), name='farda', exist_ok=True,
                  hsv_h=0.005, hsv_s=0.3, hsv_v=0.3, fliplr=0.5, workers=0, plots=False)
     return str(modelo.trainer.best)
+
+
+def treinar_classificador_cor():
+    """classificador por cor HSV (classificador_cor.py), com os MESMOS exemplos de treino da rede neural"""
+    import classificador_cor as cc
+    with open(DIVISAO, encoding='utf-8') as f:
+        div = json.load(f)
+    ler = lambda lista: [i for i in (ler_imagem(os.path.join(PASTA, c)) for c in lista) if i is not None]
+    modelo = cc.treinar_cor(ler(div['com_treino']), ler(div['sem_treino']))
+    cc.salvar(modelo)
+    return modelo
+
+
+def avaliar_cor(modelo):
+    """acerto do classificador de cor nas mesmas imagens de validação usadas para a rede neural"""
+    import classificador_cor as cc
+    acerto = {}
+    for classe in ('com_farda', 'sem_farda'):
+        imgs = [i for i in map(ler_imagem, jpgs(os.path.join(DATASET, 'val', classe))) if i is not None]
+        certos = sum((cc.p_sem_farda(i, modelo) >= 0.5) == (classe == 'sem_farda') for i in imgs)
+        acerto[classe] = certos / len(imgs) if imgs else None
+    return acerto
+
+
+def calibrar_combinacao(pt, modelo_cor):
+    """
+    Escolhe sozinho quanto confiar na rede e quanto na cor (classificador_cor.escolher_peso).
+    Usa as imagens de validação (corpo inteiro e só o tronco, como já estão no dataset) e também
+    cópias com defeitos de câmera, para o peso valer em vídeo e não só em fotos boas.
+    O peso fica salvo dentro de modelo_cor.json.
+    """
+    import classificador_cor as cc
+    from ultralytics import YOLO
+    clf = YOLO(pt)
+    rnd = random.Random(11)
+    imgs, sem = [], []
+    for classe in ('com_farda', 'sem_farda'):
+        for c in jpgs(os.path.join(DATASET, 'val', classe)):
+            img = ler_imagem(c)
+            if img is None:
+                continue
+            for versao in (img, degradar(img, rnd)):
+                imgs.append(versao)
+                sem.append(classe == 'sem_farda')
+    p_rede = []
+    for i in range(0, len(imgs), 32):
+        for r in clf([quadrado(x) for x in imgs[i:i + 32]], imgsz=224, verbose=False):
+            p_rede.append(float(r.probs.data[[k for k, v in r.names.items() if v == 'sem_farda'][0]]))
+    p_cor = [cc.p_sem_farda(x, modelo_cor) for x in imgs]
+    peso, tabela = cc.escolher_peso(p_rede, p_cor, sem)
+    modelo_cor.update(peso_rede=peso, calibracao=tabela)
+    cc.salvar(modelo_cor)
+    p = [cc.combinar(a, b, peso) for a, b in zip(p_rede, p_cor)]
+    acerto = {'com_farda': float(np.mean([q < 0.5 for q, s_ in zip(p, sem) if not s_])),
+              'sem_farda': float(np.mean([q >= 0.5 for q, s_ in zip(p, sem) if s_]))}
+    print(f'Combinação automática: {peso:.2f} x rede + {1 - peso:.2f} x cor · acerto {acerto}', flush=True)
+    return peso, acerto
+
+
+def treinar_so_cor():
+    """
+    Treina só o classificador de cor (python classificador_cor.py), sem refazer a rede neural.
+    A divisão treino/validação é refeita com a mesma semente do treino completo, então coincide com a da rede.
+    """
+    montar_dataset()
+    modelo = treinar_classificador_cor()
+    acerto = avaliar_cor(modelo)
+    print('Classificador de cor salvo em modelo_cor.json · acerto na validação:', acerto)
+    peso, acerto_comb = calibrar_combinacao(MODELO, modelo)
+    if os.path.exists(INFO):
+        with open(INFO, encoding='utf-8') as f:
+            info = json.load(f)
+        info.update(acerto_cor_com=acerto['com_farda'], acerto_cor_sem=acerto['sem_farda'], peso_rede=peso,
+                    acerto_comb_com=acerto_comb['com_farda'], acerto_comb_sem=acerto_comb['sem_farda'])
+        with open(INFO, 'w', encoding='utf-8') as f:
+            json.dump(info, f)
+    shutil.rmtree(TRABALHO, ignore_errors=True)
 
 
 def avaliar(melhor):
@@ -545,6 +628,11 @@ def main():
 
     avisar('ETAPA', 4, 'Conferindo o resultado')
     acerto = avaliar(melhor)
+    avisar('MSG', 'Treinando o classificador por cor (HSV)…')
+    modelo_cor = treinar_classificador_cor()
+    acerto_cor = avaliar_cor(modelo_cor)
+    avisar('MSG', 'Calibrando a combinação dos dois classificadores…')
+    peso, acerto_comb = calibrar_combinacao(melhor, modelo_cor)
     avisar('MSG', 'Procurando exemplos que parecem estar sem farda…')
     n_suspeitos = marcar_suspeitos(melhor)
     tmp = MODELO + '.tmp'
@@ -552,6 +640,8 @@ def main():
     os.replace(tmp, MODELO)
     info = {'data': time.time(), 'exemplos': n_com, 'comparacao': n_sem,
             'acerto_com': acerto['com_farda'], 'acerto_sem': acerto['sem_farda'],
+            'acerto_cor_com': acerto_cor['com_farda'], 'acerto_cor_sem': acerto_cor['sem_farda'],
+            'peso_rede': peso, 'acerto_comb_com': acerto_comb['com_farda'], 'acerto_comb_sem': acerto_comb['sem_farda'],
             'suspeitos': n_suspeitos, 'duracao': time.time() - t0, 'versao': VERSAO}
     with open(INFO, 'w', encoding='utf-8') as f:
         json.dump(info, f)

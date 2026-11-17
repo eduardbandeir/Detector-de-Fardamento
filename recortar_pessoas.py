@@ -20,7 +20,7 @@ import os
 import cv2
 import numpy as np
 
-EXTENSOES = ('.jpg', '.jpeg', '.png', '.webp', '.bmp')
+EXTENSOES = ('.jpg', '.jpeg', '.jfif', '.png', '.webp', '.bmp')
 TAMANHO = 256
 
 # índices dos pontos do corpo no padrão COCO (o que o YOLO-pose usa)

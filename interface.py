@@ -34,17 +34,32 @@ import numpy as np
 PASTA = os.path.dirname(os.path.abspath(__file__))
 os.chdir(PASTA)   # os scripts usam caminhos relativos para os modelos YOLO
 PORTA = 8765
-EXT = ('.jpg', '.jpeg', '.png', '.webp', '.bmp')
+EXT = ('.jpg', '.jpeg', '.jfif', '.png', '.webp', '.bmp')
 FOTOS_NOVAS = 'fotos_novas'
 EXEMPLOS = os.path.join('recortes', 'com_farda')
 REMOVIDOS = os.path.join('recortes', 'descartados')
 MODELO = os.path.join(PASTA, 'modelo_farda.pt')
 INFO = os.path.join(PASTA, 'modelo_info.json')
+MODELO_COR = os.path.join(PASTA, 'modelo_cor.json')          # classificador por cor HSV (classificador_cor.py)
+DIVISAO = os.path.join(PASTA, 'divisao.json')                # exemplos de treino x validação do último treino
 VERSAO_TREINO = 3   # igual a VERSAO em treinar_automatico.py
 
 
 class Erro(Exception):
     pass
+
+
+# erros de quando o navegador desiste da conexão no meio (WinError 10053/10054, "broken pipe")
+DESCONEXAO = (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)
+
+
+class Servidor(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], DESCONEXAO):
+            return      # desconexão do navegador: normal, não polui o terminal
+        super().handle_error(request, client_address)
 
 
 # ---------------------------------------------------------------- utilidades
@@ -140,11 +155,46 @@ def carregar(pt, imgsz, tarefa):
     return YOLO(pt, task=tarefa)
 
 
-def detectar(dados, limiar, exigir, modo='imagem'):
+def modelos_para(cfg):
+    """modelos (seg, pose, classificador) do tamanho de entrada do modo; carrega uma vez e guarda. Chamar com _det_lock."""
+    chave = (cfg['imgsz'], os.path.getmtime(MODELO))
+    if chave not in _det:
+        # remove modelos de farda antigos da memória
+        for k in [k for k in _det if k[1] != chave[1]]:
+            del _det[k]
+        _det[chave] = (carregar('yolo11n-seg.pt', cfg['imgsz'], 'segment'),
+                       carregar('yolo11n-pose.pt', cfg['imgsz'], 'pose'),
+                       carregar(MODELO, 224, 'classify'))
+    return _det[chave]
+
+
+def aquecer():
+    """
+    Carrega os modelos e roda uma análise "de mentira" logo que o servidor abre, em segundo plano.
+    Sem isso a PRIMEIRA análise demorava ~10 s (carregar 3 modelos), e a webcam parecia lenta para começar.
+    """
+    if not os.path.exists(MODELO):
+        return
+    t = time.time()
+    falso = np.full((320, 320, 3), 128, np.uint8)
+    for modo in ('equilibrado', 'imagem', 'rapido'):
+        try:
+            with _det_lock:
+                seg, pose, clf = modelos_para(MODOS[modo])
+                seg(falso, imgsz=MODOS[modo]['imgsz'], verbose=False)
+                pose(falso, imgsz=MODOS[modo]['imgsz'], verbose=False)
+                clf(falso, imgsz=224, verbose=False)
+        except Exception as e:  # noqa: BLE001 — se falhar, a primeira análise carrega normalmente
+            print(f'Aquecimento ({modo}) falhou: {type(e).__name__}: {e}')
+            return
+    print(f'Modelos prontos em {time.time() - t:.1f} s.')
+
+
+def detectar(dados, limiar, exigir, modo='imagem', etapas=True):
     if not os.path.exists(MODELO):
         raise Erro('Ainda não há um modelo. Ensine a farda primeiro, na aba "Ensinar a farda".')
     if exigir not in ('tornozelos', 'joelhos', 'nada'):
-        exigir = 'joelhos'
+        exigir = 'nada'
     cfg = MODOS.get(modo, MODOS['imagem'])
     img = cv2.imdecode(np.frombuffer(dados, np.uint8), cv2.IMREAD_COLOR)
     if img is None:
@@ -152,18 +202,13 @@ def detectar(dados, limiar, exigir, modo='imagem'):
 
     with _det_lock:
         from detectar_farda import classificar
-        chave = (cfg['imgsz'], os.path.getmtime(MODELO))
-        if chave not in _det:
-            # remove modelos de farda antigos da memória
-            for k in [k for k in _det if k[1] != chave[1]]:
-                del _det[k]
-            _det[chave] = (carregar('yolo11n-seg.pt', cfg['imgsz'], 'segment'),
-                           carregar('yolo11n-pose.pt', cfg['imgsz'], 'pose'),
-                           carregar(MODELO, 224, 'classify'))
+        modelos = modelos_para(cfg)
         args = argparse.Namespace(limiar=limiar, exigir=exigir, fundo='preto', conf=0.4, conf_pontos=0.5,
-                                  altura_min=150, margem_pescoco=0.15, dilatar=9, **cfg)
-        webcam = modo in MODOS and modo != 'imagem'     # webcam: só as caixas, sem imagem
-        saida, resumo = classificar(img, _det[chave], args, desenhar=not webcam, etapas=not webcam)
+                                  altura_min=150, margem_pescoco=0.15, dilatar=9,
+                                  lado_etapas=720 if modo == 'imagem' else 480, **cfg)
+        webcam = modo in MODOS and modo != 'imagem'     # webcam: as caixas são desenhadas no navegador
+        # etapas intermediárias: sempre nas imagens; na webcam, quando o painel de etapas pede (etapas=1)
+        saida, resumo = classificar(img, modelos, args, desenhar=not webcam, etapas=etapas or not webcam)
 
     resumo['largura'], resumo['altura'] = img.shape[1], img.shape[0]
     if webcam:      # a webcam desenha as caixas no navegador, por cima do vídeo ao vivo
@@ -289,7 +334,8 @@ def status():
         'suspeitos': len(suspeitos()),
         'pendentes': pendentes,
         'desatualizado': bool(modelo and (modelo.get('exemplos') is not None and modelo['exemplos'] != n_ex
-                                          or pendentes > 0 or modelo.get('versao', 1) < VERSAO_TREINO)),
+                                          or pendentes > 0 or modelo.get('versao', 1) < VERSAO_TREINO
+                                          or not os.path.exists(MODELO_COR))),
         'treino': {'rodando': rodando(), 'codigo': t.codigo, 'inicio': t.inicio, 'fim': t.fim,
                    'etapa': t.etapa, 'etapa_texto': t.etapa_texto, 'feito': t.feito, 'total': t.total,
                    'msg': t.msg, 'erro': t.erro, 'recorte': t.recorte, 'resultado': t.resultado,
@@ -304,7 +350,7 @@ def recomecar():
     n = len(imagens(EXEMPLOS))
     for pasta in (EXEMPLOS, os.path.join('recortes', 'sem_farda'), REMOVIDOS, FOTOS_NOVAS, 'treino_temp'):
         shutil.rmtree(seguro(pasta), ignore_errors=True)
-    for arq in (MODELO, INFO):
+    for arq in (MODELO, INFO, MODELO_COR, DIVISAO):
         if os.path.exists(arq):
             os.remove(arq)
     if os.path.isdir(ACELERADO):    # versões convertidas do modelo de farda antigo
@@ -395,12 +441,17 @@ class Handler(BaseHTTPRequestHandler):
     def _enviar(self, codigo, corpo, tipo='application/json; charset=utf-8', cache=False):
         if isinstance(corpo, (dict, list)):
             corpo = json.dumps(corpo, ensure_ascii=False).encode()
-        self.send_response(codigo)
-        self.send_header('Content-Type', tipo)
-        self.send_header('Content-Length', str(len(corpo)))
-        self.send_header('Cache-Control', 'max-age=300' if cache else 'no-store')
-        self.end_headers()
-        self.wfile.write(corpo)
+        try:
+            self.send_response(codigo)
+            self.send_header('Content-Type', tipo)
+            self.send_header('Content-Length', str(len(corpo)))
+            self.send_header('Cache-Control', 'max-age=300' if cache else 'no-store')
+            self.end_headers()
+            self.wfile.write(corpo)
+        except DESCONEXAO:
+            # o navegador fechou a conexão antes da resposta (página recarregada/fechada no meio de uma análise):
+            # não há para quem responder, então só ignora
+            self.close_connection = True
 
     def _corpo(self):
         return self.rfile.read(int(self.headers.get('Content-Length', 0) or 0))
@@ -426,7 +477,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 if url.path == '/api/detectar':
                     return self._enviar(200, detectar(self._corpo(), float(q.get('limiar', 0.5)),
-                                                      q.get('exigir', 'joelhos'), q.get('modo', 'imagem')))
+                                                      q.get('exigir', 'nada'), q.get('modo', 'imagem'),
+                                                      q.get('etapas', '0') == '1'))
                 if url.path == '/api/recomecar':
                     return self._enviar(200, recomecar())
                 if url.path == '/api/fotos':
@@ -456,9 +508,10 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     migrar_legado()
-    servidor = ThreadingHTTPServer(('127.0.0.1', PORTA), Handler)
+    servidor = Servidor(('127.0.0.1', PORTA), Handler)
     url = f'http://127.0.0.1:{PORTA}'
     print(f'Detector de Farda rodando em {url}  (feche esta janela ou Ctrl+C para parar)')
+    threading.Thread(target=aquecer, daemon=True).start()
     threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
         servidor.serve_forever()

@@ -131,6 +131,16 @@ input[type=range]{accent-color:var(--accent);width:220px}
 .res img{width:100%;display:block;background:#000}
 .res .info{padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .res .nome{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* faixa de etapas sempre visível */
+.faixa{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel2)}
+.faixa figure{margin:0;flex:0 0 auto;width:118px}
+.faixa img{width:118px;height:88px;object-fit:contain;background:#000;border-radius:6px;display:block;cursor:zoom-in}
+.faixa figcaption{font-size:11px;margin-top:4px;line-height:1.3}
+.faixa figcaption b{font-size:11.5px}
+.faixa .sep{flex:0 0 1px;background:var(--line);margin:0 2px}
+.camEtapas{max-width:900px;margin-top:10px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+.camEtapas .cab{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-size:13px}
+.camEtapas .faixa{border-top:1px solid var(--line)}
 /* etapas intermediárias */
 .res.aberto{grid-column:1/-1}
 .res.aberto>img{max-height:60vh;object-fit:contain}
@@ -147,7 +157,9 @@ figcaption b{color:var(--text);display:block;font-size:12.5px}
 .cor{display:flex;gap:8px;align-items:center}
 .cor i{width:28px;height:28px;border-radius:6px;border:1px solid var(--line);flex:none}
 .barra{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:4px}
+.barra{position:relative}
 .barra i{display:block;height:100%;background:var(--bad)}
+.barra s{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--text)}
 .params{font:11.5px/1.6 var(--mono);color:var(--muted);margin-top:10px}
 .palco{position:relative;max-width:900px;margin-top:14px;border-radius:12px;overflow:hidden;background:#000}
 .palco video{width:100%;display:block}
@@ -284,8 +296,8 @@ figcaption b{color:var(--text);display:block;font-size:12.5px}
         <label class="campo">Rigor para apontar "sem farda": <b id="limiarTxt"></b>
           <input type="range" id="dLimiar" min="0.3" max="0.95" step="0.05" value="0.5">
           <span class="escala"><span>Aponta mais</span><span>Só quando tiver certeza</span></span></label>
-        <label class="campo">Analisar pessoas que aparecem
-          <select id="dExigir"><option value="tornozelos">De corpo inteiro</option><option value="joelhos" selected>Pelo menos até os joelhos</option><option value="nada">Qualquer parte do corpo</option></select></label>
+        <label class="campo">Região corporal mínima para análise
+          <select id="dExigir"><option value="nada" selected>Tronco superior (ombros visíveis)</option><option value="joelhos">Até os joelhos (ombros e joelhos visíveis)</option><option value="tornozelos">Corpo inteiro (ombros e tornozelos visíveis)</option></select></label>
       </div>
     </div>
 
@@ -322,6 +334,11 @@ figcaption b{color:var(--text);display:block;font-size:12.5px}
       <div class="palco" id="palco" hidden>
         <video id="camVideo" playsinline muted></video>
         <canvas id="camCanvas"></canvas>
+      </div>
+      <div class="camEtapas" id="camEtapas" hidden>
+        <div class="cab"><b>Etapas do processamento (último quadro analisado)</b>
+          <label class="small muted"><input type="checkbox" id="camMostrarEtapas" checked> mostrar</label></div>
+        <div class="faixa" id="camFaixa"></div>
       </div>
 
       <div class="card relatorio" id="camRelatorio" hidden>
@@ -401,11 +418,12 @@ async function atualizar(){
     : 'Envie fotos de pessoas com a farda abaixo para começar.';
   $('#btTestar').hidden = !m || roda;
   const temMetricas = m && m.acerto_com != null;
+  const comb = m && m.acerto_comb_com != null;
   $('#metricas').hidden = !temMetricas;
   if (temMetricas) $('#metricas').innerHTML =
     `<div><b>${m.exemplos}</b><span class="muted small">pessoas com farda aprendidas</span></div>
-     <div><b>${pct(m.acerto_com)}</b><span class="muted small">acerto em quem está com farda</span></div>
-     <div><b>${pct(m.acerto_sem)}</b><span class="muted small">acerto em quem está sem farda</span></div>`;
+     <div><b>${pct(comb ? m.acerto_comb_com : m.acerto_com)}</b><span class="muted small">acerto em quem está com farda</span></div>
+     <div><b>${pct(comb ? m.acerto_comb_sem : m.acerto_sem)}</b><span class="muted small">acerto em quem está sem farda</span></div>`;
 
   // detectar: bloqueio
   $('#semModelo').hidden = !!m;
@@ -490,12 +508,22 @@ function limparLog(t){
 setInterval(atualizar, 1500);
 
 /* ------------ enviar fotos -> treino automático ------------ */
+// aceita pelo tipo OU pela extensão: fotos vindas do WhatsApp/celular às vezes chegam sem tipo
+const EXT_OK = /\.(jpe?g|jfif|png|webp|bmp)$/i;
+const imagemOk = f => EXT_OK.test(f.name) || ['image/jpeg', 'image/png', 'image/webp', 'image/bmp'].includes(f.type);
 function zonaArrastar(zona, input, fn){
-  zona.onclick = () => { if (!zona.classList.contains('bloq')) input.click(); };
-  input.onchange = () => { fn([...input.files]); input.value = ''; };
+  const entregar = lista => {
+    const ok = lista.filter(imagemOk), fora = lista.filter(f => !imagemOk(f));
+    if (fora.length) toast(`Formato não suportado: ${fora.map(f => f.name).join(', ')}. Use JPG, PNG, WEBP ou BMP` +
+      (fora.some(f => /\.hei[cf]$/i.test(f.name)) ? ' (no iPhone: Ajustes → Câmera → Formatos → "Mais compatível").' : '.'), true);
+    else if (!lista.length) toast('Nenhum arquivo recebido. Arraste as fotos a partir de uma pasta do computador, ou clique para escolher.', true);
+    if (ok.length) fn(ok);
+  };
+  zona.onclick = e => { if (e.target !== input && !zona.classList.contains('bloq')) input.click(); };
+  input.onchange = () => { entregar([...input.files]); input.value = ''; };
   zona.ondragover = e => { e.preventDefault(); zona.classList.add('over'); };
   zona.ondragleave = () => zona.classList.remove('over');
-  zona.ondrop = e => { e.preventDefault(); zona.classList.remove('over'); fn([...e.dataTransfer.files].filter(f => f.type.startsWith('image/'))); };
+  zona.ondrop = e => { e.preventDefault(); zona.classList.remove('over'); entregar([...e.dataTransfer.files]); };
 }
 zonaArrastar($('#drop'), $('#inFotos'), async files => {
   if (!files.length || enviando) return;
@@ -579,9 +607,10 @@ $('#dLimiar').oninput = mostraLimiar; mostraLimiar();
 try {
   const salvo = JSON.parse(localStorage.getItem('farda.det') || '{}');
   if (salvo.limiar) { $('#dLimiar').value = salvo.limiar; mostraLimiar(); }
-  if (salvo.exigir) $('#dExigir').value = salvo.exigir;
+  // a versão antiga salvava "joelhos" como padrão: quem nunca mudou passa para o novo padrão
+  if (salvo.exigir && salvo.v === 2) $('#dExigir').value = salvo.exigir;
 } catch(e){}
-const salvarDet = () => { try { localStorage.setItem('farda.det', JSON.stringify({limiar: $('#dLimiar').value, exigir: $('#dExigir').value})); } catch(e){} };
+const salvarDet = () => { try { localStorage.setItem('farda.det', JSON.stringify({v: 2, limiar: $('#dLimiar').value, exigir: $('#dExigir').value})); } catch(e){} };
 $('#dLimiar').onchange = salvarDet; $('#dExigir').onchange = salvarDet;
 
 $$('#tabsModo button').forEach(b => b.onclick = () => {
@@ -602,13 +631,40 @@ zonaArrastar($('#dropDet'), $('#inDet'), async files => {
       const r = await api('/api/detectar?' + optsDet(), {method: 'POST', body: f});
       totalImg.com += r.com_farda; totalImg.sem += r.sem_farda;
       card.innerHTML = `<img src="${r.imagem}"><div class="info"><span class="nome" title="${esc(f.name)}">${esc(f.name)}</span><span class="placar">${
-        r.pessoas.length === 0 ? '<span class="pill">ninguém detectado</span>' : placar(r.com_farda, r.sem_farda, r.indefinidos)}</span></div>`;
-      if (r.etapas) card.appendChild(montarEtapas(r, URL.createObjectURL(f)));
+        r.pessoas.length === 0 && !(r.ignoradas || []).length ? '<span class="pill">ninguém detectado</span>' : placar(r.com_farda, r.sem_farda, r.indefinidos)}</span></div>${
+        (r.ignoradas || []).length ? `<div class="small muted" style="padding:0 12px 10px">${r.ignoradas.length} pessoa(s) não analisada(s): ${esc([...new Set(r.ignoradas.map(g => g.motivo))].join(', '))}. Ajuste "Região corporal mínima para análise" se precisar.</div>` : ''}`;
+      if (r.etapas){
+        const original = URL.createObjectURL(f);
+        const faixa = document.createElement('div'); faixa.className = 'faixa';
+        faixa.innerHTML = htmlFaixa(r, original);
+        faixa.onclick = ev => { if (ev.target.tagName === 'IMG') ampliar(ev.target.src); };
+        card.appendChild(faixa);
+        card.appendChild(montarEtapas(r, original));
+      }
       $('#placarImg').innerHTML = `<span class="muted small">Total:</span>` + placar(totalImg.com, totalImg.sem);
     } catch(e){ card.innerHTML = `<div class="vazio" style="color:var(--bad)">${esc(f.name)}<br>${esc(e.message)}</div>`; }
   }
 });
 
+// faixa compacta com as etapas intermediárias, SEMPRE visível (imagens e webcam):
+// entrada → segmentação → pontos do corpo + corte → (por pessoa) recorte → máscara HSV da farda → decisão
+function htmlFaixa(r, original){
+  const e = r.etapas, pct = x => Math.round(x * 100) + '%';
+  const fig = (src, titulo, texto) => `<figure><img src="${src}" alt=""><figcaption><b>${titulo}</b><br><span class="muted">${texto}</span></figcaption></figure>`;
+  let h = (original ? fig(original, '1. Entrada', 'imagem original') : '') +
+    fig(e.mascara, '2. Segmentação', 'máscara de cada pessoa') +
+    fig(e.pose, '3. Pontos e corte', 'esqueleto + linha do corte');
+  e.pessoas.slice(0, 3).forEach(p => {
+    h += '<span class="sep"></span>' +
+      fig(p.recorte, `4. Recorte · P${p.n}`, 'sem rosto e sem fundo') +
+      (p.mascara_hsv ? fig(p.mascara_hsv, `5. Máscara HSV · P${p.n}`, `camisa ${pct(p.fracao_camisa)} · calça ${pct(p.fracao_calca)}`) : '') +
+      `<figure style="width:150px"><figcaption><b>6. Decisão · P${p.n}</b><br>${p.decisao}<br>
+        <span class="muted">rede ${pct(p.p_rede)}${p.p_cor != null ? ` · cor ${pct(p.p_cor)}` : ''}<br>combinada ${pct(p.p_sem)} "sem farda"</span></figcaption></figure>`;
+  });
+  if (!e.pessoas.length) h += `<figure style="width:170px"><figcaption><b>Nenhuma pessoa analisada</b><br><span class="muted">${
+    e.descartadas.length ? 'descartadas: ' + esc([...new Set(e.descartadas)].join(', ')) : 'ninguém encontrado na imagem'}</span></figcaption></figure>`;
+  return h;
+}
 // painel "Ver etapas do processamento": entrada -> segmentação -> pontos do corpo/corte -> resultado,
 // e, para cada pessoa analisada, o recorte que o classificador recebe e a análise de cor em HSV
 function montarEtapas(r, original){
@@ -619,17 +675,25 @@ function montarEtapas(r, original){
       <span class="muted">H ${c.hsv[0]}° · S ${c.hsv[1]}% · V ${c.hsv[2]}% · ${Math.round(c.fracao * 100)}% da região</span></div></div>` : '';
   const desc = e.descartadas.length
     ? ` ${e.descartadas.length} pessoa(s) em cinza foram descartadas (${[...new Set(e.descartadas)].join(', ')}).` : '';
+  const lim = e.parametros.limiar;
+  const w = e.peso_rede, pctw = x => Math.round(x * 100) + '%';
+  const opiniao = (nome, ps, extra) => ps == null ? '' : `<div>
+      <b>${nome}</b>${extra || ''}: ${ps >= lim ? 'sem farda' : 'com farda'} · ${pctw(ps)} "sem farda"
+      <div class="barra"><i style="width:${ps * 100}%"></i><s style="left:${lim * 100}%"></s></div></div>`;
   const pessoas = e.pessoas.map(p => `<div class="pessoa-etapas">
-      ${fig(p.recorte, `Pessoa ${p.n} · 4. Recorte`, 'Corpo sem rosto e sem fundo (máscara), completado com preto até ficar quadrado. É exatamente o que o classificador recebe.')}
-      ${fig(p.matiz, '5. Mapa de matiz (HSV)', 'Só o canal H de cada pixel, com S e V no máximo. Cinza = pixel quase sem cor (S &lt; 20% ou V &lt; 16%).')}
+      ${fig(p.recorte, `Pessoa ${p.n} · 4. Recorte`, 'Corpo sem rosto e sem fundo (máscara), completado com preto até ficar quadrado. É exatamente o que os classificadores recebem.')}
+      ${fig(p.matiz, '5. Mapa de matiz (HSV)', 'Só o canal H de cada pixel, com S e V no máximo. Cinza = pixel quase sem cor (S &lt; 20% ou V &lt; 20%).')}
+      ${p.mascara_hsv ? fig(p.mascara_hsv, '6. Máscara da cor da farda', `cv2.inRange com a faixa HSV aprendida (branco = na cor da farda). Camisa: <b style="display:inline">${Math.round(p.fracao_camisa * 100)}%</b> · calça: <b style="display:inline">${Math.round(p.fracao_calca * 100)}%</b>. A linha amarela separa camisa e calça.`) : ''}
       <div class="cores"><b>Cores predominantes</b>${cor('Camisa (metade de cima)', p.camisa)}${cor('Calça (metade de baixo)', p.calca)}</div>
-      <div class="cores"><b>6. Decisão: ${p.decisao}</b>
-        <span class="muted">Probabilidade de "sem farda": ${Math.round(p.p_sem * 100)}% (rigor ${Math.round(e.parametros.limiar * 100)}%)</span>
-        <div class="barra"><i style="width:${p.p_sem * 100}%"></i></div>
+      <div class="cores"><b>7. Decisão: ${p.decisao}</b>
+        ${opiniao('Rede neural', p.p_rede, ` <span class="muted">(peso ${pctw(w)})</span>`)}
+        ${opiniao('Cor HSV', p.p_cor, ` <span class="muted">(peso ${pctw(1 - w)})</span>`)}
+        ${p.p_cor != null ? opiniao('Combinada', p.p_sem, ' ← decide') : ''}
+        <span class="muted">Os pesos são escolhidos sozinhos no treino, pelo que mais acertou na validação. A marca na barra é o rigor (${pctw(lim)}): à direita dela = sem farda.</span>
         ${p.parcial ? `<span class="muted">Marcada como incerta: ${esc(p.parcial)} (a roupa aparece pouco).</span>` : ''}</div>
     </div>`).join('');
   const pr = e.parametros;
-  d.innerHTML = `<summary>Ver etapas do processamento</summary>
+  d.innerHTML = `<summary>Ver todas as etapas com explicação</summary>
     <div class="fluxo">
       ${fig(original, '1. Entrada', 'Imagem original enviada.')}
       ${fig(e.mascara, '2. Segmentação', `Máscara (silhueta) de cada pessoa pelo YOLO-seg, dilatada ${pr.dilatar}px para não cortar a borda da roupa.${desc}`)}
@@ -638,7 +702,8 @@ function montarEtapas(r, original){
     </div>
     ${pessoas || '<p class="muted small" style="margin-top:12px">Nenhuma pessoa chegou ao classificador.</p>'}
     <div class="params">Parâmetros: confiança da detecção ${pr.conf} · confiança dos pontos ${pr.conf_pontos} · altura mínima ${pr.altura_min}px ·
-      dilatação ${pr.dilatar}px · margem do pescoço ${pr.margem_pescoco} · exigir ${pr.exigir} · rigor ${pr.limiar}</div>`;
+      dilatação ${pr.dilatar}px · margem do pescoço ${pr.margem_pescoco} · exigir ${pr.exigir} · rigor ${pr.limiar}
+      ${e.perfil_farda ? `<br>Cor da farda aprendida (HSV): camisa ${esc(e.perfil_farda.camisa)} · calça ${esc(e.perfil_farda.calca)}` : ''}</div>`;
   d.addEventListener('toggle', () => d.closest('.res').classList.toggle('aberto', d.open));
   d.addEventListener('click', ev => { if (ev.target.tagName === 'IMG') ampliar(ev.target.src); });
   return d;
@@ -652,6 +717,7 @@ async function ligarCam(deviceId){
   } catch(e){ return toast('Não consegui acessar a webcam: ' + e.message, true); }
   const v = $('#camVideo'); v.srcObject = stream; $('#palco').hidden = false; await v.play();
   camAtiva = true; $('#btCam').textContent = 'Desligar webcam'; $('#btCam').classList.remove('pri');
+  $('#camEtapas').hidden = false;
   const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
   const sel = $('#camSel');
   if (devs.length > 1){
@@ -698,15 +764,17 @@ function ligarPessoas(ant, atual){
     if (melhor){ livres.delete(melhor); p.id = melhor.id; p.anterior = melhor; } else p.id = ++_ids;
   }
 }
-// ao vivo: 70% do histórico da pessoa + 30% do quadro novo, para um quadro ruim isolado
+// ao vivo: 50% do histórico da pessoa + 50% do quadro novo, para um quadro ruim isolado
 // não trocar a cor da caixa. Quadros em que ela aparece de lado/cortada não mexem no histórico.
 function suavizarAoVivo(ant, r){
   ligarPessoas(ant, r);
   for (const p of r.pessoas){
     const h = p.anterior && p.anterior.ps != null ? p.anterior.ps : null;
-    p.ps = p.parcial ? h : h == null ? pBruto(p) : 0.7 * h + 0.3 * pBruto(p);
+    p.ps = p.parcial ? h : h == null ? pBruto(p) : 0.5 * h + 0.5 * pBruto(p);
     if (p.ps == null) delete p.ps;
-    p.relance = h == null;          // primeira vez que aparece: só fica vermelha se continuar no próximo quadro
+    // primeira vez que aparece com dúvida (< 90%): só fica vermelha se continuar no próximo quadro.
+    // Com certeza alta já aponta no primeiro quadro (antes esperava sempre o segundo).
+    p.relance = h == null && pBruto(p) < 0.9;
     delete p.anterior;
   }
   return r;
@@ -731,6 +799,15 @@ function desenharCaixas(r, v = $('#camVideo'), cv = $('#camCanvas')){
     ctx.fillStyle = cor; ctx.fillRect(x1 - lw / 2, ty, tw, th);
     ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x1 + 6 - lw / 2, ty + th / 2);
   }
+  // encontradas mas não analisadas: cinza tracejado com o motivo (antes elas simplesmente não apareciam)
+  for (const g of r.ignoradas || []){
+    const [x1, y1, x2, y2] = g.caixa.map(n => n * k);
+    ctx.setLineDash([lw * 4, lw * 3]); ctx.strokeStyle = '#c3c7ce'; ctx.lineWidth = lw;
+    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1); ctx.setLineDash([]);
+    const txt = 'não analisada: ' + g.motivo, tw = ctx.measureText(txt).width + 12, th = parseInt(ctx.font.split(' ')[1]) + 8;
+    ctx.fillStyle = 'rgba(60,64,72,.85)'; ctx.fillRect(x1, y1, tw, th);
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x1 + 6, y1 + th / 2);
+  }
 }
 // copia o quadro atual da webcam (até 960 px no lado maior) e manda para análise.
 // O quadro fica guardado em _quadro até a próxima análise: o relatório tira a foto dele (as caixas batem certinho).
@@ -741,7 +818,8 @@ async function analisarQuadro(v, modo){
   _quadro.getContext('2d').drawImage(v, 0, 0, _quadro.width, _quadro.height);
   const assin = assinatura(_quadro);
   const blob = await new Promise(r => _quadro.toBlob(r, 'image/jpeg', 0.8));
-  const r = await api(`/api/detectar?${optsDet()}&modo=${modo}`, {method: 'POST', body: blob});
+  const etapas = $('#camMostrarEtapas').checked ? '&etapas=1' : '';
+  const r = await api(`/api/detectar?${optsDet()}&modo=${modo}${etapas}`, {method: 'POST', body: blob});
   r.assin = assin;
   return r;
 }
@@ -767,6 +845,7 @@ async function loopCam(){
       const r = ant = suavizarAoVivo(ant, await analisarQuadro(v, $('#camModo').value));
       if (!camAtiva) break;
       desenharCaixas(r);
+      if (r.etapas && $('#camMostrarEtapas').checked) $('#camFaixa').innerHTML = htmlFaixa(r);
       const c0 = contar(r); r.com_farda = c0.com; r.sem_farda = c0.sem;
       registrar(r, c0);
       const agora = performance.now(); fps = fps ? fps * 0.8 + 200 / (agora - ult) : 1000 / (agora - ult); ult = agora;
@@ -777,6 +856,8 @@ async function loopCam(){
 try { const m = localStorage.getItem('farda.camModo'); if (m) $('#camModo').value = m; } catch(e){}
 $('#camModo').onchange = () => { try { localStorage.setItem('farda.camModo', $('#camModo').value); } catch(e){} };
 $('#btCam').onclick = () => camAtiva ? pararCam() : ligarCam();
+$('#camFaixa').onclick = ev => { if (ev.target.tagName === 'IMG') ampliar(ev.target.src); };
+$('#camMostrarEtapas').onchange = () => { $('#camFaixa').hidden = !$('#camMostrarEtapas').checked; };
 $('#camSel').onchange = () => { pararCam(); ligarCam($('#camSel').value); };
 
 /* ------------ relatório da webcam ------------ */

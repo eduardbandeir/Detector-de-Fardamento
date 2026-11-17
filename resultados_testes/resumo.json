@@ -1,0 +1,169 @@
+{
+ "limiar": 0.5,
+ "peso_rede": 0.95,
+ "conjuntos": {
+  "teste_reservado": {
+   "pessoas": {
+    "com_farda": 0,
+    "sem_farda": 314
+   },
+   "origens": {
+    "coco": 314
+   },
+   "ms_por_pessoa": {
+    "rede": 16.96,
+    "cor": 14.1
+   },
+   "metodos": {
+    "rede": {
+     "vp": 314,
+     "fn": 0,
+     "fp": 0,
+     "vn": 0,
+     "acuracia": 1.0,
+     "acerto_com": null,
+     "acerto_sem": 1.0,
+     "acuracia_equilibrada": null,
+     "precisao_sem": 1.0,
+     "revocacao_sem": 1.0,
+     "f1_sem": 1.0
+    },
+    "cor": {
+     "vp": 307,
+     "fn": 7,
+     "fp": 0,
+     "vn": 0,
+     "acuracia": 0.9777070063694268,
+     "acerto_com": null,
+     "acerto_sem": 0.9777070063694268,
+     "acuracia_equilibrada": null,
+     "precisao_sem": 1.0,
+     "revocacao_sem": 0.9777070063694268,
+     "f1_sem": 0.9887278582930756
+    },
+    "comb": {
+     "vp": 314,
+     "fn": 0,
+     "fp": 0,
+     "vn": 0,
+     "acuracia": 1.0,
+     "acerto_com": null,
+     "acerto_sem": 1.0,
+     "acuracia_equilibrada": null,
+     "precisao_sem": 1.0,
+     "revocacao_sem": 1.0,
+     "f1_sem": 1.0
+    }
+   }
+  },
+  "validacao": {
+   "pessoas": {
+    "com_farda": 16,
+    "sem_farda": 49
+   },
+   "origens": {
+    "validacao": 65
+   },
+   "ms_por_pessoa": {
+    "rede": 16.99,
+    "cor": 13.53
+   },
+   "metodos": {
+    "rede": {
+     "vp": 49,
+     "fn": 0,
+     "fp": 0,
+     "vn": 16,
+     "acuracia": 1.0,
+     "acerto_com": 1.0,
+     "acerto_sem": 1.0,
+     "acuracia_equilibrada": 1.0,
+     "precisao_sem": 1.0,
+     "revocacao_sem": 1.0,
+     "f1_sem": 1.0
+    },
+    "cor": {
+     "vp": 49,
+     "fn": 0,
+     "fp": 0,
+     "vn": 16,
+     "acuracia": 1.0,
+     "acerto_com": 1.0,
+     "acerto_sem": 1.0,
+     "acuracia_equilibrada": 1.0,
+     "precisao_sem": 1.0,
+     "revocacao_sem": 1.0,
+     "f1_sem": 1.0
+    },
+    "comb": {
+     "vp": 49,
+     "fn": 0,
+     "fp": 0,
+     "vn": 16,
+     "acuracia": 1.0,
+     "acerto_com": 1.0,
+     "acerto_sem": 1.0,
+     "acuracia_equilibrada": 1.0,
+     "precisao_sem": 1.0,
+     "revocacao_sem": 1.0,
+     "f1_sem": 1.0
+    }
+   }
+  },
+  "robustez": {
+   "pessoas": {
+    "com_farda": 32,
+    "sem_farda": 98
+   },
+   "origens": {
+    "degradado": 65,
+    "tronco": 65
+   },
+   "ms_por_pessoa": {
+    "rede": 16.04,
+    "cor": 11.05
+   },
+   "metodos": {
+    "rede": {
+     "vp": 97,
+     "fn": 1,
+     "fp": 3,
+     "vn": 29,
+     "acuracia": 0.9692307692307692,
+     "acerto_com": 0.90625,
+     "acerto_sem": 0.9897959183673469,
+     "acuracia_equilibrada": 0.9480229591836735,
+     "precisao_sem": 0.97,
+     "revocacao_sem": 0.9897959183673469,
+     "f1_sem": 0.9797979797979798
+    },
+    "cor": {
+     "vp": 98,
+     "fn": 0,
+     "fp": 6,
+     "vn": 26,
+     "acuracia": 0.9538461538461539,
+     "acerto_com": 0.8125,
+     "acerto_sem": 1.0,
+     "acuracia_equilibrada": 0.90625,
+     "precisao_sem": 0.9423076923076923,
+     "revocacao_sem": 1.0,
+     "f1_sem": 0.9702970297029703
+    },
+    "comb": {
+     "vp": 97,
+     "fn": 1,
+     "fp": 3,
+     "vn": 29,
+     "acuracia": 0.9692307692307692,
+     "acerto_com": 0.90625,
+     "acerto_sem": 0.9897959183673469,
+     "acuracia_equilibrada": 0.9480229591836735,
+     "precisao_sem": 0.97,
+     "revocacao_sem": 0.9897959183673469,
+     "f1_sem": 0.9797979797979798
+    }
+   }
+  }
+ }
+}

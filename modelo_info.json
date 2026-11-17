@@ -1,1 +1,1 @@
-{"data": 1794770531.7944129, "exemplos": 81, "comparacao": 243, "acerto_com": 0.96875, "acerto_sem": 0.9897959183673469, "suspeitos": 0, "duracao": 712.6482629776001, "versao": 3}
+{"data": 1794770531.7944129, "exemplos": 81, "comparacao": 243, "acerto_com": 0.96875, "acerto_sem": 0.9897959183673469, "suspeitos": 0, "duracao": 712.6482629776001, "versao": 3, "acerto_cor_com": 0.78125, "acerto_cor_sem": 1.0, "peso_rede": 0.95, "acerto_comb_com": 0.9375, "acerto_comb_sem": 0.9897959183673469}

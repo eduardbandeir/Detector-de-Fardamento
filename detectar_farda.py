@@ -2,7 +2,10 @@
 detectar_farda.py — Detector de Farda
 Classifica cada pessoa de uma imagem (usado pela aba "Detectar" da interface):
   1. recorta o corpo sem o rosto (mesmo recorte do treino, recortar_pessoas.py)
-  2. o modelo treinado (modelo_farda.pt) diz se está com farda ou sem farda
+  2. decide se está com farda ou sem farda juntando DUAS opiniões, sem o usuário precisar escolher:
+       rede neural treinada (modelo_farda.pt, YOLO-cls) e classificador por cor HSV feito pelo grupo
+       (classificador_cor.py). A decisão é a média ponderada das duas probabilidades, com o peso
+       calibrado automaticamente no treino (classificador_cor.combinar / escolher_peso).
   3. opcionalmente desenha as caixas: verde = com farda, vermelho = sem farda,
      cinza = incerto (pessoa de lado ou cortada pela borda: a roupa aparece pouco) — não conta nem como com nem como sem
   4. opcionalmente gera as imagens das etapas intermediárias (máscara, pontos do corpo + corte,
@@ -14,6 +17,7 @@ import base64
 import cv2
 import numpy as np
 
+import classificador_cor as cc
 from recortar_pessoas import processar_foto, quadrado
 
 VERDE, VERMELHO, CINZA = (0, 200, 0), (0, 0, 230), (150, 150, 150)
@@ -34,14 +38,18 @@ def classificar(img, modelos, args, desenhar=True, etapas=False):
     seg, pose, clf = modelos
     saida = img.copy() if desenhar else None
     resumo = {'com_farda': 0, 'sem_farda': 0, 'indefinidos': 0, 'pessoas': []}
-    detalhes = [] if etapas else None
+    detalhes = []      # cada pessoa encontrada, inclusive as descartadas (com o motivo)
 
     pessoas = processar_foto(img, seg, pose, args, contagem, detalhes)
+    modelo_cor = cc.carregar()          # sem ele (modelo antigo), decide só pela rede
+    peso = cc.peso_rede(modelo_cor)
     decisoes = []
     resultados = clf([quadrado(r) for r, *_ in pessoas], imgsz=224, verbose=False) if pessoas else []
-    for (_, (x1, y1, x2, y2), info), res in zip(pessoas, resultados):
+    for (recorte, (x1, y1, x2, y2), info), res in zip(pessoas, resultados):
         probs = res.probs.data.cpu().numpy()
-        p_sem = float(probs[[k for k, v in res.names.items() if v == 'sem_farda'][0]])
+        p_rede = float(probs[[k for k, v in res.names.items() if v == 'sem_farda'][0]])
+        p_cor = cc.p_sem_farda(recorte, modelo_cor) if modelo_cor is not None else None
+        p_sem = cc.combinar(p_rede, p_cor, peso)
         sem = p_sem >= args.limiar
         parcial = info.get('parcial')
         resumo['indefinidos' if parcial else 'sem_farda' if sem else 'com_farda'] += 1
@@ -50,7 +58,7 @@ def classificar(img, modelos, args, desenhar=True, etapas=False):
         if parcial:
             pessoa['parcial'] = parcial
         resumo['pessoas'].append(pessoa)
-        decisoes.append((p_sem, sem, parcial))
+        decisoes.append((p_sem, sem, parcial, p_rede, p_cor))
         if not desenhar:
             continue
         cor = CINZA if parcial else VERMELHO if sem else VERDE
@@ -61,9 +69,39 @@ def classificar(img, modelos, args, desenhar=True, etapas=False):
         cv2.putText(saida, texto, (x1 + 3, max(y1 - 5, th + 5)), cv2.FONT_HERSHEY_SIMPLEX,
                     0.6, (255, 255, 255), 2)
 
+    # pessoas encontradas mas não analisadas: aparecem em cinza tracejado com o motivo, em vez de sumirem
+    resumo['ignoradas'] = [{'caixa': [int(v) for v in d['caixa']], 'motivo': motivo_curto(d['motivo'], args.exigir)}
+                           for d in detalhes if d['motivo']]
+    if desenhar:
+        for g in resumo['ignoradas']:
+            caixa_tracejada(saida, g['caixa'], CINZA, 2)
+            x1, y1 = g['caixa'][:2]
+            texto = 'nao analisada: ' + g['motivo'].replace('ã', 'a').replace('é', 'e')   # fonte do OpenCV não tem acento
+            (tw, th), _ = cv2.getTextSize(texto, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
+            cv2.rectangle(saida, (x1, y1), (x1 + tw + 8, y1 + th + 10), (72, 64, 60), -1)
+            cv2.putText(saida, texto, (x1 + 4, y1 + th + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
+
     if etapas:
-        resumo['etapas'] = montar_etapas(img, detalhes, pessoas, decisoes, args)
+        resumo['etapas'] = montar_etapas(img, detalhes, pessoas, decisoes, args, modelo_cor, peso)
     return saida, resumo
+
+
+def motivo_curto(motivo, exigir):
+    """texto para o usuário de por que a pessoa não foi analisada"""
+    return {'corpo incompleto': 'tornozelos fora da imagem' if exigir == 'tornozelos' else 'joelhos fora da imagem',
+            'ombros não visíveis': 'ombros não aparecem',
+            'muito pequena': 'muito longe da câmera',
+            'sem pontos do corpo': 'corpo não reconhecido'}.get(motivo, motivo)
+
+
+def caixa_tracejada(img, caixa, cor, esp, passo=14):
+    x1, y1, x2, y2 = caixa
+    for a, b, c, d in ((x1, y1, x2, y1), (x1, y2, x2, y2), (x1, y1, x1, y2), (x2, y1, x2, y2)):
+        comp = max(abs(c - a), abs(d - b))
+        for t in range(0, comp, passo * 2):
+            f = min(t + passo, comp)
+            cv2.line(img, (a + (c - a) * t // max(comp, 1), b + (d - b) * t // max(comp, 1)),
+                     (a + (c - a) * f // max(comp, 1), b + (d - b) * f // max(comp, 1)), cor, esp)
 
 
 # ---------------------------------------------------------------- etapas intermediárias
@@ -182,27 +220,55 @@ def cor_predominante(parte):
             'hsv': [int(hh) * 2, round(ss / 2.55), round(vv / 2.55)]}   # H em graus, S e V em %
 
 
-def montar_etapas(img, detalhes, pessoas, decisoes, args):
+def etapa_mascara_hsv(recorte, perfis):
+    """
+    Máscara HSV da cor da farda (cv2.inRange com as faixas aprendidas): branco = pixel na cor da farda.
+    A camisa usa a faixa da camisa e a calça a faixa da calça; o resto do corpo fica cinza escuro.
+    """
+    camisa, calca = cc.metades(recorte)
+    partes = []
+    for parte, perfil in ((camisa, perfis[cc.CAMISA]), (calca, perfis[cc.CALCA])):
+        vis = np.zeros_like(parte)
+        vis[cc.corpo(parte) > 0] = (70, 70, 70)
+        vis[cc.mascara_farda(parte, perfil) > 0] = (255, 255, 255)
+        partes.append(vis)
+    vis = np.vstack(partes)
+    cv2.line(vis, (0, camisa.shape[0]), (vis.shape[1], camisa.shape[0]), AMARELO, 2)   # divisão camisa/calça
+    return vis
+
+
+def montar_etapas(img, detalhes, pessoas, decisoes, args, modelo_cor, peso):
     pessoas_etapas = []
-    for i, ((recorte, _, info), (p_sem, sem, parcial)) in enumerate(zip(pessoas, decisoes)):
-        entrada = quadrado(recorte)
-        h = recorte.shape[0]
-        pessoas_etapas.append({
+    for i, ((recorte, _, info), (p_sem, sem, parcial, p_rede, p_cor)) in enumerate(zip(pessoas, decisoes)):
+        camisa, calca = cc.metades(recorte)
+        p = {
             'n': i + 1,
-            'recorte': data_url(entrada, 256),
+            'recorte': data_url(quadrado(recorte), 256),
             'matiz': data_url(quadrado(mapa_matiz(recorte)), 256),
-            'camisa': cor_predominante(recorte[:h // 2]),
-            'calca': cor_predominante(recorte[h // 2:]),
+            'camisa': cor_predominante(camisa),
+            'calca': cor_predominante(calca),
             'p_sem': round(p_sem, 3),
+            'p_rede': None if p_rede is None else round(p_rede, 3),
+            'p_cor': None if p_cor is None else round(p_cor, 3),
             'decisao': 'incerto' if parcial else 'sem farda' if sem else 'com farda',
             'parcial': parcial,
-        })
+        }
+        if modelo_cor is not None:
+            perfis = modelo_cor['perfis']
+            p['mascara_hsv'] = data_url(quadrado(etapa_mascara_hsv(recorte, perfis)), 256)
+            p['fracao_camisa'] = round(cc.fracao_na_cor(camisa, perfis[cc.CAMISA]), 2)
+            p['fracao_calca'] = round(cc.fracao_na_cor(calca, perfis[cc.CALCA]), 2)
+        pessoas_etapas.append(p)
     descartadas = [d['motivo'] for d in detalhes if d['motivo']]
     return {
-        'mascara': data_url(etapa_mascara(img, detalhes, args.dilatar)),
-        'pose': data_url(etapa_pose(img, detalhes, args.conf_pontos)),
+        'mascara': data_url(etapa_mascara(img, detalhes, args.dilatar), getattr(args, 'lado_etapas', 720)),
+        'pose': data_url(etapa_pose(img, detalhes, args.conf_pontos), getattr(args, 'lado_etapas', 720)),
         'pessoas': pessoas_etapas,
         'descartadas': descartadas,
+        'peso_rede': peso if modelo_cor is not None else 1.0,
+        'perfil_farda': None if modelo_cor is None else {
+            'camisa': cc.descrever_perfil(modelo_cor['perfis'][cc.CAMISA]),
+            'calca': cc.descrever_perfil(modelo_cor['perfis'][cc.CALCA])},
         'parametros': {'conf': args.conf, 'conf_pontos': args.conf_pontos, 'altura_min': args.altura_min,
                        'dilatar': args.dilatar, 'margem_pescoco': args.margem_pescoco,
                        'exigir': args.exigir, 'limiar': args.limiar},
