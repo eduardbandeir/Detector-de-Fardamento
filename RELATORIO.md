@@ -2,7 +2,7 @@
 
 **Disciplina:** Algoritmos de Processamento de Imagem · Ciência da Computação
 **Professor:** Hériclys Borges
-**Grupo:** _[Integrante 1]_, _[Integrante 2]_, _[Integrante 3]_, _[Integrante 4]_
+**Grupo:** Eduardo Bandeira dos Santos, Jadson Gregorio, Gustavo Nadson,
 **Repositório:** https://github.com/eduardbandeir/Detector-de-Fardamento
 
 > ⚠️ **Antes de entregar, o grupo precisa:** preencher os nomes e a seção 7.3, colocar fotos novas em `testes/` e rodar `python avaliar_testes.py` para completar a seção 5.1, e confirmar a autorização das pessoas fotografadas (seção 2.4). Os trechos marcados com _[colchetes]_ dependem do grupo.
