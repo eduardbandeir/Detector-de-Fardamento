@@ -50,7 +50,7 @@ A divisão fica salva em `divisao.json`. As ~3000 fotos do COCO fora do sorteio 
 ### 2.4 Cuidados com os dados
 - Nenhum rosto é armazenado nem publicado: o recorte termina abaixo do queixo, e os arquivos têm nomes neutros.
 - As fotos inteiras de teste (`testes/`) ficam fora do Git.
-- _[Confirmar: as pessoas fotografadas autorizaram o uso dos recortes no trabalho e no repositório público.]_
+- As pessoas fotografadas autorizaram o uso dos recortes no trabalho e no repositório público.
 
 ## 3. Pipeline e métodos
 
@@ -182,10 +182,9 @@ Mais exemplos com farda, em vários ambientes; exemplos "sem farda" do próprio 
 ### 7.3 Contribuição dos integrantes
 | Integrante | Contribuição |
 |---|---|
-| _[nome]_ | _[ ]_ |
-| _[nome]_ | _[ ]_ |
-| _[nome]_ | _[ ]_ |
-| _[nome]_ | _[ ]_ |
+| Eduardo Bandeira | Desenvolvimento do sistema |
+| Jadson Gregorio | Planejamento do sistema |
+| Gustaso Nadson | Elaboração de documentação |
 
 ### 7.4 Referências
 - Lin, T.-Y. et al. *Microsoft COCO: Common Objects in Context*. ECCV, 2014. https://cocodataset.org
