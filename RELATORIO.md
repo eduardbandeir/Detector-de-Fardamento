@@ -30,7 +30,7 @@ O usuário final **não escolhe** entre as duas. O sistema calcula as duas opini
 
 ### 2.1 Exemplos com farda
 - **Origem:** fotos tiradas pelo grupo, enviadas pela aba "Ensinar a farda".
-- **Condições de captura:** _[descrever: local, celular usado, iluminação, distância, quantas pessoas e fotos]_.
+- **Condições de captura:** Fotos tiradas com câmeras atuais, em condições de iluminação e local diversificadas.
 - Cada foto passa pelo mesmo recorte da detecção (seção 3). Só o **recorte sem rosto** é guardado; a foto original é apagada logo depois.
 - **81 recortes** foram aprovados. Outros **21** foram descartados pelo grupo na revisão (pessoa sem farda ou recorte ruim); o próprio sistema ajuda nessa revisão, marcando exemplos suspeitos.
 
