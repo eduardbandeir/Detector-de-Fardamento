@@ -313,6 +313,11 @@ teste_reservado;coco;dados_publicos/val2017/000000090891.jpg#2;sem_farda;0.9995;
 teste_reservado;coco;dados_publicos/val2017/000000090891.jpg#3;sem_farda;1.0;0.8409;0.992;1;1;1
 teste_reservado;coco;dados_publicos/val2017/000000090891.jpg#4;sem_farda;0.9928;0.3223;0.9592;1;0;1
 teste_reservado;coco;dados_publicos/val2017/000000090891.jpg#5;sem_farda;1.0;0.995;0.9998;1;1;1
+teste_reservado;grupo;testes/com_farda/farda_teste_1.jpg#1;com_farda;0.0;0.2928;0.0146;1;1;1
+teste_reservado;grupo;testes/com_farda/farda_teste_2.jpg#1;com_farda;0.0;0.0738;0.0037;1;1;1
+teste_reservado;grupo;testes/com_farda/farda_teste_2.jpg#2;com_farda;0.0;0.0292;0.0015;1;1;1
+teste_reservado;grupo;testes/com_farda/farda_teste_3.jpg#1;com_farda;0.0004;0.1266;0.0067;1;1;1
+teste_reservado;grupo;testes/com_farda/farda_teste_3.jpg#2;com_farda;0.9777;0.9116;0.9744;0;0;0
 validacao;validacao;recortes/com_farda/recorte_000005.jpg;com_farda;0.0001;0.0673;0.0034;1;1;1
 validacao;validacao;recortes/com_farda/recorte_000006.jpg;com_farda;0.0051;0.0934;0.0095;1;1;1
 validacao;validacao;recortes/com_farda/recorte_000012.jpg;com_farda;0.0006;0.0003;0.0006;1;1;1

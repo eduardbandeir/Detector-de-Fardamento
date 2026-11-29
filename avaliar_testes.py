@@ -221,8 +221,10 @@ def main():
 
     print('Montando o teste reservado…', flush=True)
     reservado = recortes_de(coco_reservado(a.coco, rnd), 'sem_farda', 'coco', seg, pose, args)
+    # fotos do grupo: mesma regra da interface (padrão "nada"), para aceitar quem aparece só da cintura para cima
+    args_grupo = argparse.Namespace(**dict(vars(args), exigir='nada'))
     for classe in CLASSES:
-        reservado += recortes_de(fotos_em(os.path.join(TESTES, classe)), classe, 'grupo', seg, pose, args)
+        reservado += recortes_de(fotos_em(os.path.join(TESTES, classe)), classe, 'grupo', seg, pose, args_grupo)
     validacao = conjunto_validacao()
     conjuntos = {'teste_reservado': reservado, 'validacao': validacao,
                  'robustez': conjunto_robustez(validacao, random.Random(3))}

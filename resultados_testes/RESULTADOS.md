@@ -6,27 +6,35 @@ Gerado por `python avaliar_testes.py` · rigor (limiar de "sem farda") = 0.5 · 
 
 ## Teste reservado (imagens nunca usadas no treino)
 
-Pessoas: 0 com farda · 314 sem farda · origem: coco = 314
+Pessoas: 5 com farda · 314 sem farda · origem: coco = 314, grupo = 5
 
 | Métrica | Rede neural (YOLO-cls) | Cor HSV (grupo) | Combinada (usada pelo sistema) |
 |---|---|---|---|
-| Acerto em quem está com farda | — | — | — |
+| Acerto em quem está com farda | 80,0% | 80,0% | 80,0% |
 | Acerto em quem está sem farda | 100,0% | 97,8% | 100,0% |
-| Acurácia equilibrada | — | — | — |
-| Acurácia | 100,0% | 97,8% | 100,0% |
-| Precisão ("sem farda") | 100,0% | 100,0% | 100,0% |
+| Acurácia equilibrada | 90,0% | 88,9% | 90,0% |
+| Acurácia | 99,7% | 97,5% | 99,7% |
+| Precisão ("sem farda") | 99,7% | 99,7% | 99,7% |
 | Revocação ("sem farda") | 100,0% | 97,8% | 100,0% |
-| F1 ("sem farda") | 100,0% | 98,9% | 100,0% |
-| VP / FN / FP / VN | 314 / 0 / 0 / 0 | 307 / 7 / 0 / 0 | 314 / 0 / 0 / 0 |
-| Tempo por pessoa (só o classificador) | 17,0 ms | 14,1 ms | 31,1 ms |
+| F1 ("sem farda") | 99,8% | 98,7% | 99,8% |
+| VP / FN / FP / VN | 314 / 0 / 1 / 4 | 307 / 7 / 1 / 4 | 314 / 0 / 1 / 4 |
+| Tempo por pessoa (só o classificador) | 10,9 ms | 9,7 ms | 20,6 ms |
 
 ![Matrizes de confusão](matrizes_teste_reservado.png)
 
 ![Acerto conforme o rigor](limiar_teste_reservado.png)
 
+Erros — Rede neural (YOLO-cls) (os mais confiantes primeiro):
+
+![Erros rede](erros_rede_teste_reservado.jpg)
+
 Erros — Cor HSV (grupo) (os mais confiantes primeiro):
 
 ![Erros cor](erros_cor_teste_reservado.jpg)
+
+Erros — Combinada (usada pelo sistema) (os mais confiantes primeiro):
+
+![Erros comb](erros_comb_teste_reservado.jpg)
 
 Exemplos em que os dois acertaram:
 
@@ -46,7 +54,7 @@ Pessoas: 16 com farda · 49 sem farda · origem: validacao = 65
 | Revocação ("sem farda") | 100,0% | 100,0% | 100,0% |
 | F1 ("sem farda") | 100,0% | 100,0% | 100,0% |
 | VP / FN / FP / VN | 49 / 0 / 0 / 16 | 49 / 0 / 0 / 16 | 49 / 0 / 0 / 16 |
-| Tempo por pessoa (só o classificador) | 17,0 ms | 13,5 ms | 30,5 ms |
+| Tempo por pessoa (só o classificador) | 10,8 ms | 9,9 ms | 20,6 ms |
 
 ![Matrizes de confusão](matrizes_validacao.png)
 
@@ -70,7 +78,7 @@ Pessoas: 32 com farda · 98 sem farda · origem: degradado = 65, tronco = 65
 | Revocação ("sem farda") | 99,0% | 100,0% | 99,0% |
 | F1 ("sem farda") | 98,0% | 97,0% | 98,0% |
 | VP / FN / FP / VN | 97 / 1 / 3 / 29 | 98 / 0 / 6 / 26 | 97 / 1 / 3 / 29 |
-| Tempo por pessoa (só o classificador) | 16,0 ms | 11,1 ms | 27,1 ms |
+| Tempo por pessoa (só o classificador) | 10,7 ms | 7,6 ms | 18,3 ms |
 
 ![Matrizes de confusão](matrizes_robustez.png)
 

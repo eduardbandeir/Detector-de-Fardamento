@@ -4,55 +4,56 @@
  "conjuntos": {
   "teste_reservado": {
    "pessoas": {
-    "com_farda": 0,
+    "com_farda": 5,
     "sem_farda": 314
    },
    "origens": {
-    "coco": 314
+    "coco": 314,
+    "grupo": 5
    },
    "ms_por_pessoa": {
-    "rede": 16.96,
-    "cor": 14.1
+    "rede": 10.9,
+    "cor": 9.66
    },
    "metodos": {
     "rede": {
      "vp": 314,
      "fn": 0,
-     "fp": 0,
-     "vn": 0,
-     "acuracia": 1.0,
-     "acerto_com": null,
+     "fp": 1,
+     "vn": 4,
+     "acuracia": 0.9968652037617555,
+     "acerto_com": 0.8,
      "acerto_sem": 1.0,
-     "acuracia_equilibrada": null,
-     "precisao_sem": 1.0,
+     "acuracia_equilibrada": 0.9,
+     "precisao_sem": 0.9968253968253968,
      "revocacao_sem": 1.0,
-     "f1_sem": 1.0
+     "f1_sem": 0.9984101748807631
     },
     "cor": {
      "vp": 307,
      "fn": 7,
-     "fp": 0,
-     "vn": 0,
-     "acuracia": 0.9777070063694268,
-     "acerto_com": null,
+     "fp": 1,
+     "vn": 4,
+     "acuracia": 0.9749216300940439,
+     "acerto_com": 0.8,
      "acerto_sem": 0.9777070063694268,
-     "acuracia_equilibrada": null,
-     "precisao_sem": 1.0,
+     "acuracia_equilibrada": 0.8888535031847133,
+     "precisao_sem": 0.9967532467532467,
      "revocacao_sem": 0.9777070063694268,
-     "f1_sem": 0.9887278582930756
+     "f1_sem": 0.9871382636655949
     },
     "comb": {
      "vp": 314,
      "fn": 0,
-     "fp": 0,
-     "vn": 0,
-     "acuracia": 1.0,
-     "acerto_com": null,
+     "fp": 1,
+     "vn": 4,
+     "acuracia": 0.9968652037617555,
+     "acerto_com": 0.8,
      "acerto_sem": 1.0,
-     "acuracia_equilibrada": null,
-     "precisao_sem": 1.0,
+     "acuracia_equilibrada": 0.9,
+     "precisao_sem": 0.9968253968253968,
      "revocacao_sem": 1.0,
-     "f1_sem": 1.0
+     "f1_sem": 0.9984101748807631
     }
    }
   },
@@ -65,8 +66,8 @@
     "validacao": 65
    },
    "ms_por_pessoa": {
-    "rede": 16.99,
-    "cor": 13.53
+    "rede": 10.77,
+    "cor": 9.86
    },
    "metodos": {
     "rede": {
@@ -120,8 +121,8 @@
     "tronco": 65
    },
    "ms_por_pessoa": {
-    "rede": 16.04,
-    "cor": 11.05
+    "rede": 10.67,
+    "cor": 7.59
    },
    "metodos": {
     "rede": {

@@ -2,10 +2,8 @@
 
 **Disciplina:** Algoritmos de Processamento de Imagem · Ciência da Computação
 **Professor:** Hériclys Borges
-**Grupo:** Eduardo Bandeira dos Santos, Jadson Gregorio, Gustavo Nadson,
+**Grupo:** Eduardo Bandeira dos Santos, Jadson Gregorio e Gustavo Nadson
 **Repositório:** https://github.com/eduardbandeir/Detector-de-Fardamento
-
-> ⚠️ **Antes de entregar, o grupo precisa:** preencher os nomes e a seção 7.3, colocar fotos novas em `testes/` e rodar `python avaliar_testes.py` para completar a seção 5.1, e confirmar a autorização das pessoas fotografadas (seção 2.4). Os trechos marcados com _[colchetes]_ dependem do grupo.
 
 ---
 
@@ -43,7 +41,7 @@ O usuário final **não escolhe** entre as duas. O sistema calcula as duas opini
 |---|---|---|---|
 | Treino | 65 recortes | 194 recortes | Ajuste dos dois classificadores |
 | Validação (20%) | 16 recortes | 49 recortes | Escolha da melhor época da rede e acerto exibido na interface |
-| **Teste reservado** | _[fotos novas em `testes/com_farda`]_ | 312 pessoas de 800 fotos do COCO **nunca usadas** no treino (+ `testes/sem_farda`) | Avaliação final |
+| **Teste reservado** | 5 pessoas em 3 fotos novas da escola (`testes/com_farda`), nunca enviadas ao treino | 314 pessoas de 800 fotos do COCO **nunca usadas** no treino (+ `testes/sem_farda`) | Avaliação final |
 
 A divisão fica salva em `divisao.json`. As ~3000 fotos do COCO fora do sorteio de 2000 **nunca** entram no treino, por isso servem de teste independente para a classe "sem farda".
 
@@ -127,10 +125,13 @@ Os números abaixo vêm de `python avaliar_testes.py`, com rigor 0,5. A tabela c
 | | Rede neural | Cor HSV (grupo) | **Combinada (usada)** |
 |---|---|---|---|
 | Acerto em pessoas sem farda (COCO, 314) | **100,0%** (314/314) | 97,8% (307/314) | **100,0%** (314/314) |
-| Acerto em pessoas com farda | _[rodar com `testes/com_farda`]_ | _[ ]_ | _[ ]_ |
-| Tempo por pessoa (só o classificador, CPU) | 17,0 ms | 14,1 ms | 31,1 ms (os dois) |
+| Acerto em pessoas com farda (fotos novas, 5) | 80,0% (4/5) | 80,0% (4/5) | 80,0% (4/5) |
+| Acurácia equilibrada | **90,0%** | 88,9% | **90,0%** |
+| Precisão / revocação ("sem farda") | 99,7% / 100,0% | 99,7% / 97,8% | 99,7% / 100,0% |
+| Matriz (VP / FN / FP / VN) | 314 / 0 / 1 / 4 | 307 / 7 / 1 / 4 | 314 / 0 / 1 / 4 |
+| Tempo por pessoa (só o classificador, CPU) | 10,9 ms | 9,7 ms | 20,6 ms (os dois) |
 
-_[Depois de colocar fotos novas em `testes/`, rodar `python avaliar_testes.py` e copiar aqui a acurácia equilibrada, a precisão, a revocação e a matriz de confusão.]_
+**Fotos novas com farda.** Três fotos tiradas na escola, fora do treino, com 5 pessoas de farda: uma só da cintura para cima, de braços cruzados e com a versão da camisa de mangas verdes; uma de corpo quase inteiro; uma ao fundo, cortada pela borda; uma apertando a mão de alguém; e uma sentada ao fundo, pequena, com as mãos no rosto. Para essas fotos usamos a mesma regra da interface (região corporal mínima = "nada"), para aceitar quem aparece só da cintura para cima. Os três métodos acertaram 4 das 5. O único erro foi a pessoa sentada ao fundo: o recorte é pequeno, as mãos cobrem boa parte da camisa e a calça verde não aparece, então os três a chamaram de "sem farda" (rede 98%, cor 91%). É o caso difícil já apontado na robustez (só o tronco). **Cuidado:** com só 5 pessoas, cada erro vale 20 pontos; o número serve de indicação, não de medida precisa.
 
 ![Matrizes](resultados_testes/matrizes_teste_reservado.png)
 
@@ -154,7 +155,7 @@ Atenção: as versões com defeitos e só do tronco da validação também entra
 
 ### 5.3 Exemplos de falha
 ![Erros da cor HSV](resultados_testes/erros_cor_teste_reservado.jpg)
-*Figura 4 — Os 7 erros da cor HSV no teste reservado: todas são pessoas comuns de **roupa verde e/ou branca** (camiseta verde, uniforme de beisebol verde e branco, calça verde-azulada). A rede e a decisão combinada acertaram todas, porque a rede percebe detalhes como o brasão e a faixa colorida da camisa.*
+*Figura 4 — Erros da cor HSV no teste reservado. Os 7 alarmes falsos são pessoas comuns de **roupa verde e/ou branca** (camiseta verde, uniforme de beisebol verde e branco, calça verde-azulada). O mosaico também mostra a pessoa sentada com farda que os três métodos erraram (seção 5.1). Nos 7 alarmes falsos, a rede e a decisão combinada acertaram todas, porque a rede percebe detalhes como o brasão e a faixa colorida da camisa.*
 
 ## 6. Discussão
 
@@ -162,16 +163,16 @@ Atenção: as versões com defeitos e só do tronco da validação também entra
   1. **roupas comuns da mesma cor da farda**: os 7 erros do teste reservado (Figura 4);
   2. **pessoa só da cintura para cima**: a calça verde, metade da "assinatura" de cor, some, e o acerto com farda cai para 62,5%.
 
-  A rede teve a melhor acurácia equilibrada na robustez (94,8% contra 90,6%) e não errou no teste reservado, porque também usa forma e textura (brasão, faixa, gola). Em compensação, é uma caixa-preta e depende de um modelo pré-treinado.
+  A rede teve a melhor acurácia equilibrada na robustez (94,8% contra 90,6%) e não deu nenhum alarme falso no teste reservado, porque também usa forma e textura (brasão, faixa, gola). Em compensação, é uma caixa-preta e depende de um modelo pré-treinado.
 - **Por que combinar em vez de escolher.** Num produto, o cliente não deveria precisar saber qual método é melhor para a farda dele. A combinação com peso calibrado resolve isso: o sistema mede os dois na validação e dá mais peso a quem acertou mais. Nesta farda (branca e verde, cores comuns), a medição favoreceu a rede (w = 0,95), e a combinada ficou igual à rede em todos os testes, corrigindo os 7 erros da cor. A cor HSV continua aparecendo no painel de etapas, onde explica visualmente a decisão (máscara e porcentagens), e entra na decisão final com o peso que mereceu.
-- **Escolha do rigor.** Nas imagens boas (validação), qualquer rigor entre 0,3 e 0,8 acerta tudo. Nas imagens difíceis (Figura 5), subir o rigor da rede para 0,7–0,8 reduz os falsos alarmes em quem está com farda (de 90,6% para cerca de 96% de acerto) e quase não piora a classe sem farda. Na cor HSV, rigores acima de 0,8 passam a deixar escapar pessoas sem farda. Mantivemos 0,5 como padrão e deixamos o rigor ajustável na interface.
+- **Escolha do rigor.** Nas imagens boas (validação), qualquer rigor entre 0,3 e 0,8 acerta tudo. Nas imagens difíceis (Figura 5), subir o rigor da rede para 0,7–0,8 reduz os falsos alarmes em quem está com farda (de 90,6% para cerca de 96% de acerto) e quase não piora a classe sem farda. Na cor HSV, rigores acima de 0,8 passam a deixar escapar pessoas sem farda. Mantivemos 0,5 como padrão e deixamos o rigor ajustável na interface. O teste com fotos novas não muda essa escolha: o único erro (pessoa sentada) teve certeza acima de 90% nos três métodos, e nenhum rigor razoável o corrigiria.
 - **Pessoas parciais.** Pessoas de lado ou cortadas pela borda viram **incerto** em vez de serem acusadas. É uma escolha conservadora, para evitar alarmes falsos.
-- **Ajustes feitos durante o projeto.**  Mudanças registradas no código: aumento de dados "com cara de vídeo" e cópias só do tronco (a rede chamava a farda de "sem farda" em vídeo e quando a calça não aparecia); marcação de exemplos suspeitos; perfil de cor que compara o candidato colorido e o neutro.
+- **Ajustes feitos durante o projeto.** Em relação à entrega anterior (notebook `Detector_de_Farda.ipynb`, que achava o rosto com Haar e media a porcentagem de pixels na cor da farda com `inRange`): a pessoa passou a ser encontrada pelo YOLO (silhueta e pontos do corpo), em vez do rosto; o recorte agora tira o rosto e o fundo; o limiar fixo de porcentagem virou um classificador HSV treinado (histogramas e regressão logística); entrou a rede neural ajustada e a combinação automática das duas; a interface ganhou webcam e etapas intermediárias; e a avaliação passou a usar um teste reservado. Outras mudanças registradas no código: aumento de dados "com cara de vídeo" e cópias só do tronco (a rede chamava a farda de "sem farda" em vídeo e quando a calça não aparecia); marcação de exemplos suspeitos; perfil de cor que compara o candidato colorido e o neutro.
 
 ## 7. Conclusão
 
 ### 7.1 Limitações
-- Uma farda por vez. O teste reservado **com farda** depende de fotos novas do grupo (seção 5.1).
+- Uma farda por vez. O teste reservado **com farda** tem só 5 pessoas (seção 5.1); é pouco para uma medida precisa.
 - A base "sem farda" (COCO) tem poucos casos difíceis, como pessoas no mesmo ambiente da escola ou com roupas parecidas com a farda. Os números da classe "sem farda" provavelmente são otimistas.
 - Pessoas pequenas, de lado ou cortadas na borda ficam como "incerto" ou "não analisada". Só com o tronco visível, o acerto em quem está com farda é menor (87,5% na robustez), porque a calça não aparece.
 - Roda em CPU: na webcam, de 2 a 5 análises por segundo, dependendo do computador.
@@ -184,7 +185,7 @@ Mais exemplos com farda, em vários ambientes; exemplos "sem farda" do próprio 
 |---|---|
 | Eduardo Bandeira | Desenvolvimento do sistema |
 | Jadson Gregorio | Planejamento do sistema |
-| Gustaso Nadson | Elaboração de documentação |
+| Gustavo Nadson | Elaboração de documentação |
 
 ### 7.4 Referências
 - Lin, T.-Y. et al. *Microsoft COCO: Common Objects in Context*. ECCV, 2014. https://cocodataset.org
